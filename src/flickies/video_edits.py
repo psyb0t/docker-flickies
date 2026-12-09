@@ -5,6 +5,8 @@ from typing import Annotated, Literal, Self
 
 from pydantic import BaseModel, Field, model_validator
 
+from flickies.schema import Effect
+
 Seconds = Annotated[float, Field(strict=True, ge=0, le=86400)]
 Dimension = Annotated[int, Field(strict=True, ge=16, le=4096, multiple_of=2)]
 Coordinate = Annotated[int, Field(strict=True, ge=0, le=16384)]
@@ -70,12 +72,12 @@ class Crop(BaseModel):
 
 
 class Transition(BaseModel):
-    effect: Literal["cut", "fade", "wipeleft", "wiperight", "slideleft", "slideright", "dissolve"]
+    effect: Effect
     duration_sec: Annotated[float, Field(strict=True, ge=0, le=10)]
 
     @model_validator(mode="after")
     def validate_duration(self) -> Self:
-        if (self.effect == "cut") != (self.duration_sec == 0):
+        if (self.effect is Effect.cut) != (self.duration_sec == 0):
             raise ValueError("cuts require zero duration and transitions require positive duration")
         return self
 

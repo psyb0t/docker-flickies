@@ -42,7 +42,9 @@ No account. No subscription. `docker run` and you're done.
 ## Quick start
 
 ```bash
+mkdir -p "$HOME/flickies-data"
 docker run -d --name flickies \
+  --user "$(id -u):$(id -g)" \
   -v "$HOME/flickies-data:/data" \
   -p 127.0.0.1:8000:8000 \
   psyb0t/flickies:latest

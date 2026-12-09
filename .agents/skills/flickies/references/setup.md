@@ -14,8 +14,10 @@
 Runs every ffmpeg op (trim / concat / transcode incl. gif / scale / mux / extract / thumbnail-grid / info), GFPGAN on the CPU, and Wav2Lip-CPU (~44s for a 3s clip, fine for short clips, and only when the non-commercial gate is set). LatentSync 1.5 is CUDA-only: its libraries are not in the CPU image, so a LatentSync request fails there.
 
 ```bash
+mkdir -p "$HOME/flickies-data"
 docker run -d --name flickies \
-  -v $HOME/flickies-data:/data \
+  --user "$(id -u):$(id -g)" \
+  -v "$HOME/flickies-data:/data" \
   -p 8000:8000 \
   psyb0t/flickies:latest
 ```
@@ -25,9 +27,11 @@ docker run -d --name flickies \
 Runs every engine at usable speed (LatentSync 1.5, Wav2Lip / Wav2Lip-GAN, GFPGAN) plus all ffmpeg ops. Requires the NVIDIA Container Toolkit on the host.
 
 ```bash
+mkdir -p "$HOME/flickies-data"
 docker run -d --name flickies \
   --gpus all \
-  -v $HOME/flickies-data:/data \
+  --user "$(id -u):$(id -g)" \
+  -v "$HOME/flickies-data:/data" \
   -p 8000:8000 \
   psyb0t/flickies:latest-cuda
 ```
@@ -41,10 +45,12 @@ Both images `EXPOSE 8000` and bind `0.0.0.0:8000` inside the container (the entr
 Wav2Lip / Wav2Lip-GAN are trained on LRS2 (non-commercial). The server refuses to load them unless `FLICKIES_ENABLE_NONCOMMERCIAL=1` is set. LatentSync 1.5 (Apache-2.0) is the commercial-safe default and needs no gate.
 
 ```bash
+mkdir -p "$HOME/flickies-data"
 docker run -d --name flickies \
   --gpus all \
   -e FLICKIES_ENABLE_NONCOMMERCIAL=1 \
-  -v $HOME/flickies-data:/data \
+  --user "$(id -u):$(id -g)" \
+  -v "$HOME/flickies-data:/data" \
   -p 8000:8000 \
   psyb0t/flickies:latest-cuda
 ```
@@ -140,30 +146,35 @@ The container binds `0.0.0.0:8000` unconditionally. Use `-p` at `docker run` tim
 docker run -d --name flickies --gpus all -p 8000:8000 \
   -e FLICKIES_AUTH_TOKEN=$(openssl rand -hex 32) \
   -e FLICKIES_ENABLE_NONCOMMERCIAL=1 \
-  -v $HOME/flickies-data:/data \
+  --user "$(id -u):$(id -g)" \
+  -v "$HOME/flickies-data:/data" \
   psyb0t/flickies:latest-cuda
 
 # Prefetch weights at boot so the first request doesn't pay the download tax.
 docker run -d --name flickies --gpus all -p 8000:8000 \
   -e FLICKIES_ENABLED_ENGINES=latentsync-1.5,gfpgan \
-  -v $HOME/flickies-data:/data \
+  --user "$(id -u):$(id -g)" \
+  -v "$HOME/flickies-data:/data" \
   psyb0t/flickies:latest-cuda
 
 # Keep a model resident forever (disable idle unload).
 docker run -d --name flickies --gpus all -p 8000:8000 \
   -e FLICKIES_IDLE_UNLOAD_SECS=999999999 \
-  -v $HOME/flickies-data:/data \
+  --user "$(id -u):$(id -g)" \
+  -v "$HOME/flickies-data:/data" \
   psyb0t/flickies:latest-cuda
 
 # Webhooks: sign async-completion callbacks.
 docker run -d --name flickies --gpus all -p 8000:8000 \
   -e FLICKIES_WEBHOOK_SECRET=$(openssl rand -hex 32) \
-  -v $HOME/flickies-data:/data \
+  --user "$(id -u):$(id -g)" \
+  -v "$HOME/flickies-data:/data" \
   psyb0t/flickies:latest-cuda
 
 # Loopback only (rely on a reverse proxy for external access).
 docker run -d --name flickies -p 127.0.0.1:8000:8000 \
-  -v $HOME/flickies-data:/data \
+  --user "$(id -u):$(id -g)" \
+  -v "$HOME/flickies-data:/data" \
   psyb0t/flickies:latest
 ```
 
@@ -172,8 +183,10 @@ docker run -d --name flickies -p 127.0.0.1:8000:8000 \
 The image ships `engines.json` baked at `/app/engines.json`. Override without rebuilding by bind-mounting your own or pointing `FLICKIES_ENGINES_FILE` at a different path inside the container:
 
 ```bash
+mkdir -p "$HOME/flickies-data"
 docker run -d --name flickies --gpus all -p 8000:8000 \
-  -v $HOME/flickies-data:/data \
+  --user "$(id -u):$(id -g)" \
+  -v "$HOME/flickies-data:/data" \
   -v $PWD/my-engines.json:/app/engines.json:ro \
   psyb0t/flickies:latest-cuda
 ```

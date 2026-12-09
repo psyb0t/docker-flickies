@@ -12,17 +12,19 @@ flickies ships as two Docker images on Docker Hub. Both serve REST and MCP on po
 
 | Image | Built from | What it runs |
 | --- | --- | --- |
-| `psyb0t/flickies:latest` | [Dockerfile](https://github.com/psyb0t/docker-flickies/blob/main/Dockerfile) (`python:3.12-slim-bookworm`, torch CPU) | ffmpeg ops, Wav2Lip, GFPGAN on the CPU |
-| `psyb0t/flickies:latest-cuda` | [Dockerfile.cuda](https://github.com/psyb0t/docker-flickies/blob/main/Dockerfile.cuda) (`nvidia/cuda:12.4.1-cudnn-runtime-ubuntu22.04`, torch cu124) | everything, including LatentSync 1.5 |
+| `psyb0t/flickies:latest` | [Dockerfile](https://github.com/psyb0t/docker-flickies/blob/main/Dockerfile) (Torchbase on Ubuntu 24.04, PyTorch 2.14 CPU) | ffmpeg ops, Wav2Lip, GFPGAN on the CPU |
+| `psyb0t/flickies:latest-cuda` | [Dockerfile.cuda](https://github.com/psyb0t/docker-flickies/blob/main/Dockerfile.cuda) (Torchbase on Ubuntu 24.04, PyTorch 2.14 and CUDA 12.6) | everything, including LatentSync 1.5 |
 
-Each release is also tagged `vX.Y.Z` and `vX.Y.Z-cuda`. Builds from the default branch are tagged `sha-<commit>` and `sha-<commit>-cuda`. Both images are `linux/amd64` only.
+Each release is also tagged `vX.Y.Z` and `vX.Y.Z-cuda`. Builds from the default branch are tagged `sha-<commit>` and `sha-<commit>-cuda`. Both images are `linux/amd64` only and use FFmpeg 6.1 from Ubuntu, with the same transition list.
 
 The CUDA image needs an NVIDIA GPU and the NVIDIA Container Toolkit on the host. The tested target is an RTX 3060 with 12 GB, which fits LatentSync 1.5 (about 8 GB) with headroom.
 
 ### CPU
 
 ```bash
+mkdir -p "$HOME/flickies-data"
 docker run -d --name flickies \
+  --user "$(id -u):$(id -g)" \
   -v "$HOME/flickies-data:/data" \
   -p 127.0.0.1:8000:8000 \
   psyb0t/flickies:latest
@@ -31,8 +33,10 @@ docker run -d --name flickies \
 ### CUDA
 
 ```bash
+mkdir -p "$HOME/flickies-data"
 docker run -d --name flickies \
   --gpus all \
+  --user "$(id -u):$(id -g)" \
   -v "$HOME/flickies-data:/data" \
   -p 127.0.0.1:8000:8000 \
   psyb0t/flickies:latest-cuda
@@ -58,7 +62,9 @@ The image exposes 8000. The entrypoint binds `0.0.0.0` inside the container, so 
 
 The entrypoint also creates `/data/uploads/`. Nothing in the server reads or writes it; uploads go to `/data/files/`.
 
-The container runs as root, so files it creates in the bind mount are owned by root on the host.
+The container's working directory is `/data` so GFPGAN and LatentSync can keep their auxiliary model caches on the mount. Use absolute paths for custom configuration files.
+
+The container runs as UID and GID `1000` by default. Create the host directory before mounting it. If you already have files from an older image, make the mounted directory and its contents writable by that user. Use `--user "$(id -u):$(id -g)"` to run with the account that owns the directory.
 
 Nothing cleans up `/data/files/`. Results, async job outputs and uploads stay until you delete them with `DELETE /v1/files/{path}` or from the host.
 
@@ -85,9 +91,11 @@ By default nothing downloads until a request needs it, and that request waits. T
 Prefetch skips an engine marked `cuda_only` when there is no CUDA device, and skips the Wav2Lip engines unless `FLICKIES_ENABLE_NONCOMMERCIAL` is set. A failed download is logged and boot continues; the engine then downloads on its first request. Prefetch only downloads. Engines still load into memory on first use, and every engine in the registry stays callable whatever `FLICKIES_ENABLED_ENGINES` says.
 
 ```bash
+mkdir -p "$HOME/flickies-data"
 docker run -d --name flickies \
   --gpus all \
   -e FLICKIES_ENABLED_ENGINES=latentsync-1.5,gfpgan \
+  --user "$(id -u):$(id -g)" \
   -v "$HOME/flickies-data:/data" \
   -p 127.0.0.1:8000:8000 \
   psyb0t/flickies:latest-cuda
@@ -111,8 +119,10 @@ LatentSync 1.5 has no manual path. It needs the `ByteDance/LatentSync-1.5` snaps
 The image reads the engine list from `/app/engines.json` ([source](https://github.com/psyb0t/docker-flickies/blob/main/engines.json)). Mount your own over it, or point `FLICKIES_ENGINES_FILE` at another path, to drop engines or add variants:
 
 ```bash
+mkdir -p "$HOME/flickies-data"
 docker run -d --name flickies \
   --gpus all \
+  --user "$(id -u):$(id -g)" \
   -v "$HOME/flickies-data:/data" \
   -v "$PWD/my-engines.json:/app/engines.json:ro" \
   -p 127.0.0.1:8000:8000 \

@@ -11,7 +11,9 @@ This page takes you from nothing to a trimmed clip and a lipsynced video. It use
 ## 1. Start the container
 
 ```bash
+mkdir -p "$HOME/flickies-data"
 docker run -d --name flickies \
+  --user "$(id -u):$(id -g)" \
   -v "$HOME/flickies-data:/data" \
   -p 127.0.0.1:8000:8000 \
   psyb0t/flickies:latest
@@ -105,6 +107,7 @@ Lipsync needs a face (video or still image) and a driving audio track. On the CP
 docker rm -f flickies
 docker run -d --name flickies \
   -e FLICKIES_ENABLE_NONCOMMERCIAL=1 \
+  --user "$(id -u):$(id -g)" \
   -v "$HOME/flickies-data:/data" \
   -p 127.0.0.1:8000:8000 \
   psyb0t/flickies:latest

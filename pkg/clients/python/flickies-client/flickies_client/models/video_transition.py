@@ -13,8 +13,8 @@ T = TypeVar("T", bound="VideoTransition")
 class VideoTransition:
     """
     Attributes:
-        effect (VideoTransitionEffect): Transition used between adjacent input clips.
-        duration_sec (float): Duration in seconds.
+        effect (VideoTransitionEffect): Effect used between adjacent clips. Use cut for a join without overlap.
+        duration_sec (float): Overlap in seconds. Use zero for cut and a positive duration for all other effects.
     """
 
     effect: VideoTransitionEffect

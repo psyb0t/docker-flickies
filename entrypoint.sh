@@ -42,18 +42,6 @@ else
     echo "[flickies] bearer auth DISABLED (FLICKIES_AUTH_TOKEN unset)" >&2
 fi
 
-# basicsr (GFPGAN dep) does `from torchvision.transforms.functional_tensor
-# import rgb_to_grayscale` — the `functional_tensor` module was removed in
-# torchvision 0.17 (moved into `functional`). Community-standard patch:
-# rewrite the offending import on first boot.
-BASICSR_DEGRADATIONS="$(python -c "import basicsr, os; print(os.path.join(os.path.dirname(basicsr.__file__), 'data', 'degradations.py'))" 2>/dev/null || echo "")"
-if [ -n "${BASICSR_DEGRADATIONS}" ] && [ -f "${BASICSR_DEGRADATIONS}" ]; then
-    if grep -q "torchvision.transforms.functional_tensor" "${BASICSR_DEGRADATIONS}" 2>/dev/null; then
-        sed -i 's|from torchvision.transforms.functional_tensor import rgb_to_grayscale|from torchvision.transforms.functional import rgb_to_grayscale|' "${BASICSR_DEGRADATIONS}" || true
-        echo "[flickies] patched basicsr functional_tensor import" >&2
-    fi
-fi
-
 # Announce license posture in the boot log so operators see it immediately.
 case "$(printf '%s' "${FLICKIES_ENABLE_NONCOMMERCIAL}" | tr '[:upper:]' '[:lower:]')" in
     1|true|yes|on)

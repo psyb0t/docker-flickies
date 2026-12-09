@@ -4,14 +4,24 @@ All notable changes per release. Versions follow [semver](https://semver.org)
 pre-1.0 conventions: minor bumps may include breaking REST changes (called
 out explicitly), patch bumps are docs / build / fixes only.
 
-## [Unreleased]
+## [0.5.0] - 2026-12-09
 
-- Add `FLICKIES_MODEL_DOWNLOAD` to choose when missing model weights download. Reuse staged weights and cached snapshots before contacting the Hub.
+Both images now run on Ubuntu 24.04 with PyTorch 2.14 and FFmpeg 6.1.
 
-- Add `POST /v1/unload` and stop video model workers on eviction so the API can release their CUDA contexts and model memory.
+### Added
 
-- Describe every REST operation and add concrete request examples for each video operation.
-- Make Pydantic model generation repeatable by removing the generation timestamp.
+- Choose from 58 named effects or a hard cut at each join in a concat request. REST, MCP, and the generated clients use the same list.
+- Set `FLICKIES_MODEL_DOWNLOAD` to `startup` or `on-demand` to choose when missing engine weights download. Existing model files and cached snapshots are reused.
+- Call `POST /v1/unload` to stop loaded model workers and release their model memory and CUDA contexts.
+
+### Changed
+
+- The container now runs as UID and GID 1000. Before upgrading, make the existing `/data` mount writable by that user or pass `--user UID:GID` for the owner of the mount.
+- The CUDA image uses CUDA 12.6. Check that the host NVIDIA driver supports it before upgrading.
+
+### Fixed
+
+- The OpenAPI reference now describes each REST operation and includes request examples for the video endpoints.
 
 ## [0.4.0], 2026-11-26
 

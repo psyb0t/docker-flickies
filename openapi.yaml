@@ -2,7 +2,7 @@ openapi: "3.0.3"
 
 info:
   title: flickies
-  version: "0.4.0"
+  version: "0.5.0"
   description: |
     Self-hosted video REST + MCP API. Lipsync (Wav2Lip + LatentSync 1.5),
     face restoration (GFPGAN), ffmpeg-driven video ops, async jobs, webhooks.
@@ -523,8 +523,70 @@ components:
       type: object
       required: [effect, duration_sec]
       properties:
-        effect: {type: string, enum: [cut, fade, wipeleft, wiperight, slideleft, slideright, dissolve], description: "Transition used between adjacent input clips." }
-        duration_sec: {type: number, minimum: 0, maximum: 10, description: "Duration in seconds." }
+        effect:
+          type: string
+          description: "Effect used between adjacent clips. Use cut for a join without overlap."
+          enum:
+            - cut
+            - fade
+            - wipeleft
+            - wiperight
+            - wipeup
+            - wipedown
+            - slideleft
+            - slideright
+            - slideup
+            - slidedown
+            - circlecrop
+            - rectcrop
+            - distance
+            - fadeblack
+            - fadewhite
+            - radial
+            - smoothleft
+            - smoothright
+            - smoothup
+            - smoothdown
+            - circleopen
+            - circleclose
+            - vertopen
+            - vertclose
+            - horzopen
+            - horzclose
+            - dissolve
+            - pixelize
+            - diagtl
+            - diagtr
+            - diagbl
+            - diagbr
+            - hlslice
+            - hrslice
+            - vuslice
+            - vdslice
+            - hblur
+            - fadegrays
+            - wipetl
+            - wipetr
+            - wipebl
+            - wipebr
+            - squeezeh
+            - squeezev
+            - zoomin
+            - fadefast
+            - fadeslow
+            - hlwind
+            - hrwind
+            - vuwind
+            - vdwind
+            - coverleft
+            - coverright
+            - coverup
+            - coverdown
+            - revealleft
+            - revealright
+            - revealup
+            - revealdown
+        duration_sec: {type: number, minimum: 0, maximum: 10, description: "Overlap in seconds. Use zero for cut and a positive duration for all other effects." }
 
     VideoSubtitlesRequest:
       type: object

@@ -305,7 +305,10 @@ def build_mcp_server(
         precise=False (default): concat demuxer with stream-copy. Requires
         all inputs to share codec/timebase/SAR. precise=True: re-encode
         through the concat demuxer with uniform x264 + AAC so mixed inputs
-        join cleanly (slower; single-generation re-encode).
+        join cleanly.
+
+        Set transitions to choose one effect per join across two to 16 clips.
+        Use cut with zero seconds or a named effect with a positive overlap.
         """
         dst = _resolve_output(output_path)
         if bool(inputs_paths) == bool(inputs_urls):

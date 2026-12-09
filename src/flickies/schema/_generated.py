@@ -495,17 +495,77 @@ class Effect(StrEnum):
     fade = 'fade'
     wipeleft = 'wipeleft'
     wiperight = 'wiperight'
+    wipeup = 'wipeup'
+    wipedown = 'wipedown'
     slideleft = 'slideleft'
     slideright = 'slideright'
+    slideup = 'slideup'
+    slidedown = 'slidedown'
+    circlecrop = 'circlecrop'
+    rectcrop = 'rectcrop'
+    distance = 'distance'
+    fadeblack = 'fadeblack'
+    fadewhite = 'fadewhite'
+    radial = 'radial'
+    smoothleft = 'smoothleft'
+    smoothright = 'smoothright'
+    smoothup = 'smoothup'
+    smoothdown = 'smoothdown'
+    circleopen = 'circleopen'
+    circleclose = 'circleclose'
+    vertopen = 'vertopen'
+    vertclose = 'vertclose'
+    horzopen = 'horzopen'
+    horzclose = 'horzclose'
     dissolve = 'dissolve'
+    pixelize = 'pixelize'
+    diagtl = 'diagtl'
+    diagtr = 'diagtr'
+    diagbl = 'diagbl'
+    diagbr = 'diagbr'
+    hlslice = 'hlslice'
+    hrslice = 'hrslice'
+    vuslice = 'vuslice'
+    vdslice = 'vdslice'
+    hblur = 'hblur'
+    fadegrays = 'fadegrays'
+    wipetl = 'wipetl'
+    wipetr = 'wipetr'
+    wipebl = 'wipebl'
+    wipebr = 'wipebr'
+    squeezeh = 'squeezeh'
+    squeezev = 'squeezev'
+    zoomin = 'zoomin'
+    fadefast = 'fadefast'
+    fadeslow = 'fadeslow'
+    hlwind = 'hlwind'
+    hrwind = 'hrwind'
+    vuwind = 'vuwind'
+    vdwind = 'vdwind'
+    coverleft = 'coverleft'
+    coverright = 'coverright'
+    coverup = 'coverup'
+    coverdown = 'coverdown'
+    revealleft = 'revealleft'
+    revealright = 'revealright'
+    revealup = 'revealup'
+    revealdown = 'revealdown'
 
 
 class VideoTransition(BaseModel):
     effect: Annotated[
-        Effect, Field(description='Transition used between adjacent input clips.')
+        Effect,
+        Field(
+            description='Effect used between adjacent clips. Use cut for a join without overlap.'
+        ),
     ]
     duration_sec: Annotated[
-        float, Field(description='Duration in seconds.', ge=0.0, le=10.0)
+        float,
+        Field(
+            description='Overlap in seconds. Use zero for cut and a positive duration for all other effects.',
+            ge=0.0,
+            le=10.0,
+        ),
     ]
 
 

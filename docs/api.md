@@ -193,9 +193,10 @@ Output is MP4.
 | Field | Required | Default | Meaning |
 | --- | --- | --- | --- |
 | `inputs_paths` / `inputs_urls` | one of | | Two or more inputs, joined in order. Fewer than two is 400 `concat needs >= 2 inputs`. |
-| `precise` | no | `false` | `false` stream-copies through the concat demuxer, which needs every input to share codec, timebase and sample aspect ratio. `true` re-encodes to libx264 CRF 18 and AAC 192k so mixed inputs join cleanly. |
+| `precise` | no | `false` | Applies when `transitions` is omitted. `false` copies streams and requires matching codecs, time bases, and sample aspect ratios. `true` re-encodes to H.264 and AAC. |
+| `transitions` | no | | One effect per join for two to 16 clips. Both images support 58 named effects, including `fade`, `circleopen`, `pixelize`, and `squeezeh`. The OpenAPI reference lists every effect. |
 
-Takes the standard output fields. Output is MP4.
+Takes the standard output fields and returns an MP4. Set `duration_sec` to zero for `cut`. For a named effect, set it to the overlap in seconds. The clips must retain frames outside their overlaps. Flickies normalizes clips and fills missing audio with silence when any clip has audio.
 
 ### `POST /v1/video/transcode`
 
@@ -291,7 +292,7 @@ These endpoints use the standard video input, output and async job fields. Stage
 | `POST /v1/video/analyze` | Report black, frozen and silent intervals as JSON with `kind`, `start_sec` and `end_sec` per event. Use `black_min_sec`, `freeze_min_sec`, `silence_min_sec` and `silence_db` to tune detection. |
 | `POST /v1/video/frames` | Sample JPEGs at least `sample_interval_sec` apart (default 1). The ZIP includes `frames.json` mapping filenames to timestamps. `max_frames` defaults to 60 and caps at 120. |
 
-On `concat`, add one `transitions` entry per join. Each entry has an `effect` (`cut`, `fade`, `wipeleft`, `wiperight`, `slideleft`, `slideright` or `dissolve`) and `duration_sec`. Cuts use zero duration. Transition mode normalizes the clips and adds silence where a clip lacks audio. Clips overlap for the transition duration.
+For per-join effects, see the [concat operation](#post-v1videoconcat).
 
 On `transcode`, set `max_size_bytes` to request a size ceiling of at least 65536 bytes. This mode uses H.264 and AAC in MP4 and rejects a simultaneous CRF. It returns an error if the clip cannot fit.
 

@@ -1,6 +1,6 @@
 [project]
 name = "flickies"
-version = "0.4.0"
+version = "0.5.0"
 description = "Self-hosted video REST + MCP API — lipsync (Wav2Lip + LatentSync 1.5), face restoration (GFPGAN), pure-ffmpeg video ops, async jobs, webhooks. Spec-first OpenAPI; typed Go + Python clients generated from the same spec."
 license = { text = "WTFPL" }
 requires-python = ">=3.10,<3.13"
@@ -26,10 +26,8 @@ classifiers = [
     "Topic :: Multimedia :: Video",
 ]
 
-# Lightweight runtime deps only — heavy ML stack (torch, wav2lip, latentsync,
-# gfpgan) installed via Dockerfile because:
-#   1. torch flavor (CPU vs CUDA) is chosen by --index-url at install time
-#   2. lipsync model transitive resolution is fragile; explicit pins in Dockerfile
+# API dependencies only. The runtime images inherit Torch from Torchbase
+# and install the backend-specific engine dependencies separately.
 dependencies = [
     "fastapi==0.115.12",
     "uvicorn==0.34.2",

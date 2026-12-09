@@ -1,0 +1,15 @@
+# These source releases compute metadata during setup. Read their dependency
+# declarations without installing Torch or compiling native code to lock them.
+[[pip.dependency-metadata]]
+name = "basicsr"
+version = "1.4.2"
+requires-dist = [
+    "addict", "future", "lmdb", "numpy>=1.17", "opencv-python", "Pillow", "pyyaml",
+    "requests", "scikit-image", "scipy", "tb-nightly", "torch>=1.7", "torchvision", "tqdm", "yapf",
+]
+
+[[pip.dependency-metadata]]
+name = "insightface"
+version = "0.7.3"
+requires-dist = ["numpy", "onnx", "tqdm", "requests", "matplotlib", "Pillow", "scipy", "scikit-learn",
+                 "scikit-image", "easydict", "cython", "albumentations", "prettytable"]

@@ -24,7 +24,7 @@ It keeps one ML engine resident at a time on limited VRAM (hot-swap eviction plu
 - **Async jobs.** `JobQueue` (`src/flickies/jobs.py`) runs work as an asyncio task in memory; `deliver()` (`src/flickies/webhooks.py`) posts the final state with an HMAC signature and backoff retries.
 - **Middleware.** Outermost to innermost: `RequestIdMiddleware`, `RateLimitMiddleware`, `IdempotencyMiddleware` (`src/flickies/middleware.py`), then `BearerAuthMiddleware` (`src/flickies/auth.py`, only when `FLICKIES_AUTH_TOKEN` is set).
 - **MCP.** `build_mcp_server()` (`src/flickies/mcp_server.py`) builds a stateless FastMCP server with 18 tools, mounted at `/v1/mcp`.
-- **Boot.** `entrypoint.sh` sets defaults (`FLICKIES_HOST=0.0.0.0`), aliases the Hugging Face token variables, patches basicsr if needed, runs `python -m flickies.prefetch`, then `exec python -m flickies`.
+- **Boot.** `entrypoint.sh` sets defaults (`FLICKIES_HOST=0.0.0.0`), aliases the Hugging Face token variables, runs `python -m flickies.prefetch`, then `exec python -m flickies`.
 - **Agent integrations.** `.agents/skills/flickies/` is the agent skill; `.agents/plugins/flickies/` is an OpenClaw plugin (`bin/cli.js` runs `mcp-remote` against `$FLICKIES_URL/v1/mcp`); `.agents/.claude-plugin/` and `.agents/.codex-plugin/` hold the plugin manifests; `server.json` is the MCP Registry entry.
 
 Data flow:
@@ -45,10 +45,10 @@ client -> RequestId -> RateLimit -> Idempotency -> BearerAuth -> route
 
 - Language: Python 3.12 in every image (`requires-python = ">=3.10,<3.13"` in `pyproject.toml`).
 - Framework: FastAPI and uvicorn, the `mcp` SDK (FastMCP), httpx, python-json-logger.
-- ML: torch 2.5.1, OpenCV, librosa, GFPGAN 1.3.8 (basicsr, facexlib) in both images; diffusers, transformers, mediapipe, insightface and the rest of the LatentSync stack in the CUDA image only. Vendored source under `src/flickies/_vendor/` (LatentSync 1.5, Wav2Lip).
+- ML: PyTorch 2.14 from Torchbase, OpenCV, librosa, GFPGAN 1.3.8 (basicsr, facexlib) in both images; diffusers, transformers, insightface and the rest of the LatentSync stack in the CUDA image only. Vendored source under `src/flickies/_vendor/` (LatentSync 1.5, Wav2Lip).
 - Packaging: hatchling; light dependencies in `uv.lock`, the ML stack in compiled `requirements-heavy-cpu.txt` and `requirements-heavy-cuda.txt`.
 - Deploy: `psyb0t/flickies:<tag>` (CPU, `Dockerfile`) and `psyb0t/flickies:<tag>-cuda` (`Dockerfile.cuda`), both `linux/amd64`, built by `.github/workflows/pipeline.yml`. No compose file ships.
-- Docs: Jekyll with just-the-docs under `docs/`, published by GitHub Pages from `main` `/docs`.
+- Docs: Markdown under `docs/` and Docusaurus under `website/`, published by GitHub Actions to GitHub Pages.
 - CI: GitHub Actions through `psyb0t/reusable-github-workflows` at `@master`.
 
 ## Layout
@@ -114,11 +114,10 @@ Every tool runs in the dev container (`Dockerfile.dev`, tag `psyb0t/flickies-dev
 - **A POST without `Content-Type: application/json` returns a plain-text 500**, not the JSON envelope; invalid JSON with the header is 422 `VALIDATION_FAILED`.
 - **Spec and code disagree in places.** REST lipsync ignores `restore_face` (only the MCP tool honours it); `replace_existing_audio` has no effect in `FFmpeg.mux_audio`; `gif_options.palette_mode` is ignored; async jobs ignore `output_path`/`output_url` and always stage to `jobs/`; the staged file name uses a different UUID from `job_id`.
 - **Generated clients drop request fields.** `allOf` plus sibling `properties` collapses to the base schema: the Go client loses every endpoint-specific field, the Python client loses them for lipsync, concat, mux audio, extract audio and thumbnail grid. `docs/clients.md` documents the workaround.
-- **`pyproject.toml` version lags the releases.** It says `0.3.1` while tags reach `v0.3.17`; releases have bumped `.agents/.codex-plugin/plugin.json` instead. `make version`, `make build` tags and `/v1/health` `version` all read `pyproject.toml`.
 - **Wav2Lip downloads the whole LatentSync repo.** The S3FD detector comes from `ByteDance/LatentSync-1.5` `auxiliary/`, and every `snapshot_download` pulls a full repository (no `allow_patterns`).
 - **LatentSync is CUDA-image only.** Its libraries are only in `scripts/heavy-deps-cuda.in`; on the CPU image `LatentSync._load_sync` fails on import with a plain 500. GFPGAN is installed in both images and is not `cuda_only`.
-- **basicsr needs a source patch.** Both Dockerfiles and `entrypoint.sh` rewrite the `torchvision.transforms.functional_tensor` import in `basicsr/data/degradations.py`; keep the patch while torchvision is 0.17 or newer.
-- **Images run as root** and have no `HEALTHCHECK`. Files created in the bind mount are root-owned.
+- **basicsr needs a source patch.** Both production Dockerfiles rewrite the `torchvision.transforms.functional_tensor` import in `basicsr/data/degradations.py`; keep the patch while torchvision is 0.17 or newer.
+- **Images run as UID and GID 1000** and check `/healthz`. Bind mounts must be writable by the configured container user.
 - **`entrypoint.sh` creates `/data/uploads`, which nothing uses.** The staging area is `/data/files` (`files_dir()`).
 - **`make test-integration` has no suite.** The Makefile comments describe a pytest harness and `tests/integration/conftest.py`, but `tests/integration/` holds only `__init__.py`.
 - **Weights never enter git.** `.gitignore` excludes `*.pt`, `*.pth`, `*.safetensors`, `*.bin`, `*.onnx`, `/models/`, `/data/` and the e2e cache.

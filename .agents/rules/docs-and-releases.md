@@ -18,8 +18,8 @@ Prefix: DOC.
 
 ## The docs site
 
-- **DOC4:** `docs/` is a Jekyll site on just-the-docs `v0.12.0` (`docs/_config.yml`) with the bundled mocha theme in `docs/_sass/`, published by GitHub Pages from `main` `/docs`. Pages carry a `nav_order`; keep `docs/` flat.
-- **DOC5:** After changing `docs/`, run `make docs` (GitHub's Pages build image, output in `.testing/docs-site`) and check the output's links before calling it done.
+- **DOC4:** `docs/` contains the Markdown source for the Docusaurus site in `website/`. GitHub Actions deploys the built site to GitHub Pages.
+- **DOC5:** After changing docs, run `make docs` and check the built site's links.
 
 ## CHANGELOG
 
@@ -27,6 +27,6 @@ Prefix: DOC.
 
 ## Versions, tags and publishing
 
-- **DOC10:** Releases so far bump `.agents/.codex-plugin/plugin.json` `version` to the release version; `pyproject.toml` has stayed at `0.3.1` and is what `make version`, the image tags from `make build` and `/v1/health` report. `server.json` stays at `0.0.0` in git; the MCP Registry workflow writes the tag's version at publish time.
-- **DOC11:** Each release is an annotated tag `vX.Y.Z` on a commit already pushed to `main` whose pipeline succeeded, because the tag pipeline promotes that commit's images instead of building. The tag message's first line is exactly `vX.Y.Z`, then a blank line, then that release's CHANGELOG section without its `##` heading.
+- **DOC10:** Keep `pyproject.toml`, the lockfile, OpenAPI and generated client metadata, and the plugin versions in sync. `make version`, image tags from `make build`, and `/v1/health` use the package version. The MCP Registry workflow replaces `server.json`'s version placeholder with the release tag.
+- **DOC11:** Push the commit to `main`, then push its annotated `vX.Y.Z` tag. The tag workflow waits for that commit's successful `main` build before promoting either image. Start the tag message with `vX.Y.Z`, then a blank line and the release's CHANGELOG notes.
 - **DOC12:** Pushing a `v*` tag runs `.github/workflows/pipeline.yml`: it waits for the `main` run, re-tags both images as `vX.Y.Z` and `vX.Y.Z-cuda`, creates the GitHub release, then publishes the skill and plugin to ClawHub and `server.json` to the MCP Registry.

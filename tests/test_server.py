@@ -408,6 +408,65 @@ def test_concat_transition(app_client: TestClient, edit_inputs: None, join: str)
     assert info["audio_codec"] == "aac"
 
 
+def test_concat_all_transitions(app_client: TestClient, edit_inputs: None, tmp_path: Path) -> None:
+    from flickies.schema import Effect
+
+    assert len(Effect) == 59
+    for effect in Effect:
+        duration = 0.0 if effect == Effect.cut else 0.25
+        response = app_client.post(
+            "/v1/video/concat",
+            json={
+                "inputs_paths": ["cuts.mp4", "other.mp4"],
+                "transitions": [{"effect": effect.value, "duration_sec": duration}],
+                "output_path": "joined.mp4",
+            },
+        )
+        assert response.status_code == 200, (effect.value, response.text)
+        assert response.json()["size"] > 0
+        assert (tmp_path / "files" / "joined.mp4").read_bytes()[4:8] == b"ftyp", effect.value
+
+
+@pytest.mark.parametrize("effect", ["custom", "fade:duration=1"])
+def test_concat_rejects_filter_expressions(app_client: TestClient, effect: str) -> None:
+    response = app_client.post(
+        "/v1/video/concat",
+        json={
+            "inputs_paths": ["first.mp4", "second.mp4"],
+            "transitions": [{"effect": effect, "duration_sec": 0.25}],
+            "output_path": "joined.mp4",
+        },
+    )
+    assert response.status_code == 400, response.text
+    assert response.json()["code"] == "BAD_REQUEST"
+
+
+def test_concat_transition_over_mcp(app_client: TestClient, edit_inputs: None) -> None:
+    headers = {"Host": "localhost:8000", "Accept": "application/json, text/event-stream"}
+    reply = app_client.post(
+        "/v1/mcp",
+        headers=headers,
+        json={
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "tools/call",
+            "params": {
+                "name": "concat",
+                "arguments": {
+                    "inputs_paths": ["cuts.mp4", "other.mp4"],
+                    "transitions": [{"effect": "circleopen", "duration_sec": 0.25}],
+                    "output_path": "mcp-transition.mp4",
+                },
+            },
+        },
+    )
+    assert reply.status_code == 200, reply.text
+    result = reply.json()["result"]
+    assert not result.get("isError"), result
+    assert result["structuredContent"]["path"] == "mcp-transition.mp4"
+    assert app_client.get("/v1/files/mcp-transition.mp4").content[4:8] == b"ftyp"
+
+
 def test_analysis_outputs(app_client: TestClient, edit_inputs: None) -> None:
     _ = edit_inputs
     response = app_client.post(

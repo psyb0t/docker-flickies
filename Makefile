@@ -1,7 +1,7 @@
 PORT ?= 8000
 
 # Canonical version source: pyproject.toml `[project] version`. Override
-# per-invocation via `VERSION=0.4.0-rc1 make build` without editing files.
+# per-invocation via `VERSION=0.5.0-rc1 make build` without editing files.
 VERSION    ?= $(shell awk -F\" '/^version *= *"/ {print $$2; exit}' pyproject.toml)
 TAG        := v$(VERSION)
 IMAGE_NAME := psyb0t/flickies
@@ -88,14 +88,8 @@ pkg-update: dev-image ## Upgrade ONE package (usage: make pkg-update PKG=name)
 	$(BUMP_HOST)
 	$(DEV_RUN) uv lock --upgrade-package $(PKG)
 
-# Heavy ML stack used by the prod images is NOT part of the uv.lock resolution
-# (different torch flavor per variant, fetched from the pytorch index). It
-# lives in scripts/heavy-deps-{cpu,cuda}.in and is compiled to hash-locked
-# requirements-heavy-{cpu,cuda}.txt — both committed and consumed by
-# Dockerfile / Dockerfile.cuda via `uv pip install --require-hashes`.
-# Re-run this after editing the .in files.
+# Resolve image-specific packages against the Torchbase backend and the API lock.
 pkg-compile-heavy: dev-image ## Re-compile hash-locked requirements-heavy-{cpu,cuda}.txt
-	$(BUMP_HOST)
 	$(DEV_RUN) bash scripts/compile_heavy_deps.sh
 
 # -----------------------------------------------------------------------------
@@ -116,7 +110,7 @@ build-all: build build-cuda ## Build both production images
 
 run: build ## Run CPU image locally (uses ~/.flickies-data for models + files)
 	mkdir -p $$HOME/.flickies-data
-	docker run --rm -it \
+	docker run --rm -it --user $(UID):$(GID) \
 		-v $$HOME/.flickies-data:/data \
 		-e FLICKIES_DEVICE=cpu \
 		-e HF_HUB_OFFLINE=0 \
@@ -125,7 +119,7 @@ run: build ## Run CPU image locally (uses ~/.flickies-data for models + files)
 
 run-cuda: build-cuda ## Run CUDA image locally (requires --gpus all support)
 	mkdir -p $$HOME/.flickies-data
-	docker run --rm -it --gpus all \
+	docker run --rm -it --gpus all --user $(UID):$(GID) \
 		-v $$HOME/.flickies-data:/data \
 		-e FLICKIES_DEVICE=cuda \
 		-e HF_HUB_OFFLINE=0 \

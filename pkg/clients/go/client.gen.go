@@ -112,13 +112,65 @@ const (
 
 // Defines values for VideoTransitionEffect.
 const (
-	Cut        VideoTransitionEffect = "cut"
-	Dissolve   VideoTransitionEffect = "dissolve"
-	Fade       VideoTransitionEffect = "fade"
-	Slideleft  VideoTransitionEffect = "slideleft"
-	Slideright VideoTransitionEffect = "slideright"
-	Wipeleft   VideoTransitionEffect = "wipeleft"
-	Wiperight  VideoTransitionEffect = "wiperight"
+	Circleclose VideoTransitionEffect = "circleclose"
+	Circlecrop  VideoTransitionEffect = "circlecrop"
+	Circleopen  VideoTransitionEffect = "circleopen"
+	Coverdown   VideoTransitionEffect = "coverdown"
+	Coverleft   VideoTransitionEffect = "coverleft"
+	Coverright  VideoTransitionEffect = "coverright"
+	Coverup     VideoTransitionEffect = "coverup"
+	Cut         VideoTransitionEffect = "cut"
+	Diagbl      VideoTransitionEffect = "diagbl"
+	Diagbr      VideoTransitionEffect = "diagbr"
+	Diagtl      VideoTransitionEffect = "diagtl"
+	Diagtr      VideoTransitionEffect = "diagtr"
+	Dissolve    VideoTransitionEffect = "dissolve"
+	Distance    VideoTransitionEffect = "distance"
+	Fade        VideoTransitionEffect = "fade"
+	Fadeblack   VideoTransitionEffect = "fadeblack"
+	Fadefast    VideoTransitionEffect = "fadefast"
+	Fadegrays   VideoTransitionEffect = "fadegrays"
+	Fadeslow    VideoTransitionEffect = "fadeslow"
+	Fadewhite   VideoTransitionEffect = "fadewhite"
+	Hblur       VideoTransitionEffect = "hblur"
+	Hlslice     VideoTransitionEffect = "hlslice"
+	Hlwind      VideoTransitionEffect = "hlwind"
+	Horzclose   VideoTransitionEffect = "horzclose"
+	Horzopen    VideoTransitionEffect = "horzopen"
+	Hrslice     VideoTransitionEffect = "hrslice"
+	Hrwind      VideoTransitionEffect = "hrwind"
+	Pixelize    VideoTransitionEffect = "pixelize"
+	Radial      VideoTransitionEffect = "radial"
+	Rectcrop    VideoTransitionEffect = "rectcrop"
+	Revealdown  VideoTransitionEffect = "revealdown"
+	Revealleft  VideoTransitionEffect = "revealleft"
+	Revealright VideoTransitionEffect = "revealright"
+	Revealup    VideoTransitionEffect = "revealup"
+	Slidedown   VideoTransitionEffect = "slidedown"
+	Slideleft   VideoTransitionEffect = "slideleft"
+	Slideright  VideoTransitionEffect = "slideright"
+	Slideup     VideoTransitionEffect = "slideup"
+	Smoothdown  VideoTransitionEffect = "smoothdown"
+	Smoothleft  VideoTransitionEffect = "smoothleft"
+	Smoothright VideoTransitionEffect = "smoothright"
+	Smoothup    VideoTransitionEffect = "smoothup"
+	Squeezeh    VideoTransitionEffect = "squeezeh"
+	Squeezev    VideoTransitionEffect = "squeezev"
+	Vdslice     VideoTransitionEffect = "vdslice"
+	Vdwind      VideoTransitionEffect = "vdwind"
+	Vertclose   VideoTransitionEffect = "vertclose"
+	Vertopen    VideoTransitionEffect = "vertopen"
+	Vuslice     VideoTransitionEffect = "vuslice"
+	Vuwind      VideoTransitionEffect = "vuwind"
+	Wipebl      VideoTransitionEffect = "wipebl"
+	Wipebr      VideoTransitionEffect = "wipebr"
+	Wipedown    VideoTransitionEffect = "wipedown"
+	Wipeleft    VideoTransitionEffect = "wipeleft"
+	Wiperight   VideoTransitionEffect = "wiperight"
+	Wipetl      VideoTransitionEffect = "wipetl"
+	Wipetr      VideoTransitionEffect = "wipetr"
+	Wipeup      VideoTransitionEffect = "wipeup"
+	Zoomin      VideoTransitionEffect = "zoomin"
 )
 
 // Defines values for VideoTrimRequestOutputFormat.
@@ -795,14 +847,14 @@ type VideoTranscodeRequestOutputFormat string
 
 // VideoTransition defines model for VideoTransition.
 type VideoTransition struct {
-	// DurationSec Duration in seconds.
+	// DurationSec Overlap in seconds. Use zero for cut and a positive duration for all other effects.
 	DurationSec float32 `json:"duration_sec"`
 
-	// Effect Transition used between adjacent input clips.
+	// Effect Effect used between adjacent clips. Use cut for a join without overlap.
 	Effect VideoTransitionEffect `json:"effect"`
 }
 
-// VideoTransitionEffect Transition used between adjacent input clips.
+// VideoTransitionEffect Effect used between adjacent clips. Use cut for a join without overlap.
 type VideoTransitionEffect string
 
 // VideoTrimRequest defines model for VideoTrimRequest.

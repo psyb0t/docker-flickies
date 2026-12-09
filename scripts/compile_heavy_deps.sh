@@ -1,58 +1,51 @@
-#!/usr/bin/env bash
-# Compile hash-locked requirements files for the heavy ML stack used by
-# the prod images. Two variants — CPU (torch+cpu) and CUDA (torch from cu124).
-#
-# Supply-chain gate: HEAVY_EXCLUDE_NEWER pins the maximum upload date for
-# dependency resolution. Bump manually when intentionally upgrading heavy-stack
-# packages. Set ahead of pyproject's exclude-newer because some PyTorch-ecosystem
-# packages have missing upload-time metadata. Hash verification (--generate-hashes)
-# is the primary supply-chain protection; the date gate is secondary.
-#
-# Generated files are committed; Dockerfiles install via
-# `uv pip install --require-hashes -r requirements-heavy-<variant>.txt`.
+#!/bin/bash
 set -euo pipefail
 
-PROJECT_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+trap 'printf "Dependency compilation failed at line %s.\n" "$LINENO" >&2' ERR
 
-PYTHON_VERSION=3.12
-HEAVY_EXCLUDE_NEWER="2026-12-31T00:00:00Z"
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
+readonly python_version=3.12
+readonly exclude_newer=2026-12-02T00:00:00Z
+
+work_dir=$(mktemp -d)
+trap 'rm -f -- "$work_dir/light.txt" "$work_dir/cpu.txt" "$work_dir/cuda.txt"; rmdir -- "$work_dir"' EXIT
+
+uv export --frozen --no-dev --no-emit-project --no-hashes --quiet \
+    --output-file "$work_dir/light.txt"
 
 compile_variant() {
     local variant="$1"
-    local extra_index="$2"
-    local in_src="${PROJECT_ROOT}/scripts/heavy-deps-${variant}.in"
-    local out_file="${PROJECT_ROOT}/requirements-heavy-${variant}.txt"
+    local backend="$2"
+    local inherited=(--no-emit-package torch)
+    if [[ "$backend" == cu126 ]]; then
+        local package
+        for package in \
+            cuda-bindings cuda-pathfinder cuda-toolkit triton \
+            nvidia-cublas-cu12 nvidia-cuda-cupti-cu12 nvidia-cuda-nvrtc-cu12 \
+            nvidia-cuda-runtime-cu12 nvidia-cudnn-cu12 nvidia-cufft-cu12 \
+            nvidia-cufile-cu12 nvidia-curand-cu12 nvidia-cusolver-cu12 \
+            nvidia-cusparse-cu12 nvidia-cusparselt-cu12 nvidia-nccl-cu12 \
+            nvidia-nvjitlink-cu12 nvidia-nvshmem-cu12 nvidia-nvtx-cu12; do
+            inherited+=(--no-emit-package "$package")
+        done
+    fi
 
-    echo ">> compiling ${variant} -> ${out_file}"
-    # uv resolves [tool.uv].exclude-newer from the *input file's* directory
-    # tree, not just cwd. Copying the .in to /tmp keeps HEAVY_EXCLUDE_NEWER
-    # in uncontested effect. uv ALSO resolves it from the output file's
-    # directory — write to /tmp too, then move into place.
-    local tmp_in tmp_out tmp_override
-    tmp_in="$(mktemp /tmp/heavy-deps-${variant}-XXXXX.in)"
-    tmp_out="$(mktemp /tmp/heavy-deps-${variant}-out-XXXXX.txt)"
-    tmp_override="$(mktemp /tmp/heavy-deps-override-XXXXX.txt)"
-    cp "${in_src}" "${tmp_in}"
-    cp "${PROJECT_ROOT}/scripts/heavy-deps-overrides.txt" "${tmp_override}"
-    (
-        cd /tmp
-        UV_EXCLUDE_NEWER="${HEAVY_EXCLUDE_NEWER}" uv pip compile \
-            --python-version "${PYTHON_VERSION}" \
-            --generate-hashes \
-            --extra-index-url "${extra_index}" \
-            --index-strategy unsafe-best-match \
-            --override "${tmp_override}" \
-            --output-file "${tmp_out}" \
-            "${tmp_in}"
-    )
-    mv "${tmp_out}" "${out_file}"
-    rm -f "${tmp_in}" "${tmp_override}"
+    cp "requirements-heavy-$variant.txt" "$work_dir/$variant.txt"
+    uv --config-file scripts/heavy-deps-uv.toml pip compile \
+        --python-version "$python_version" \
+        --exclude-newer "$exclude_newer" \
+        --torch-backend "$backend" \
+        "${inherited[@]}" \
+        --generate-hashes \
+        --no-annotate \
+        --custom-compile-command 'make pkg-compile-heavy' \
+        --constraint "$work_dir/light.txt" \
+        --override scripts/heavy-deps-overrides.txt \
+        --output-file "$work_dir/$variant.txt" \
+        "scripts/heavy-deps-$variant.in"
 }
 
-compile_variant cpu  "https://download.pytorch.org/whl/cpu"
-compile_variant cuda "https://download.pytorch.org/whl/cu124"
-
-echo
-echo "Done. Commit:"
-echo "  ${PROJECT_ROOT}/requirements-heavy-cpu.txt"
-echo "  ${PROJECT_ROOT}/requirements-heavy-cuda.txt"
+compile_variant cpu cpu
+compile_variant cuda cu126
+mv -- "$work_dir/cpu.txt" requirements-heavy-cpu.txt
+mv -- "$work_dir/cuda.txt" requirements-heavy-cuda.txt

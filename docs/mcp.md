@@ -35,7 +35,7 @@ The server is built in [src/flickies/mcp_server.py](https://github.com/psyb0t/do
 | `analyze` | `file_path` or `file_url`, operation options, `output_path` | `POST /v1/video/analyze` |
 | `frames` | `file_path` or `file_url`, operation options, `output_path` | `POST /v1/video/frames` |
 
-Field meanings and defaults match the [REST API](api.md). Video-producing tools return `{"path": "<output_path>", "size": <bytes>}`.
+Field meanings and defaults match the [REST API](api.md). The `concat` tool accepts the same [transition presets](api.md#post-v1videoconcat) as REST. Video-producing tools return `{"path": "<output_path>", "size": <bytes>}`.
 
 ## How MCP differs from REST
 

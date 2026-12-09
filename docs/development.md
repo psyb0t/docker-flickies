@@ -35,7 +35,7 @@ Everything except the image builds runs inside a dev container, so the host need
 
 | Target | What it does |
 | --- | --- |
-| `make dev-image` | Builds `psyb0t/flickies-dev:latest` from `Dockerfile.dev`: Python 3.12, uv, ruff, pyright, pytest, the generators and Go. Every dev target depends on it. |
+| `make dev-image` | Builds `psyb0t/flickies-dev:latest` from `Dockerfile.dev`: Ubuntu 24.04, Python 3.12, FFmpeg 6.1, uv, ruff, pyright, pytest, the generators and Go. Every dev target depends on it. |
 | `make shell` | Interactive shell in the dev container. |
 | `make lint` | `ruff check src tests`, `ruff format --check src tests`, `pyright src`. |
 | `make format` | `ruff format` then `ruff check --fix`. |
@@ -72,7 +72,7 @@ Never edit generated files. Change `openapi.yaml`, run `make generate`, and comm
 
 Light runtime dependencies are in `pyproject.toml` and `uv.lock`. Change them only through `make pkg-add PKG=...`, `pkg-remove`, `pkg-update` or `pkg-upgrade`, which first move the `exclude-newer` date in `pyproject.toml` to seven days ago so the resolver never sees a release younger than a week.
 
-The ML stack (torch, OpenCV, librosa, GFPGAN and, for CUDA, the LatentSync libraries) lives in `scripts/heavy-deps-cpu.in` and `scripts/heavy-deps-cuda.in`. `make pkg-compile-heavy` compiles them into `requirements-heavy-cpu.txt` and `requirements-heavy-cuda.txt`, which the Dockerfiles install.
+Torchbase provides PyTorch and its CPU or CUDA runtime. The other ML dependencies live in `scripts/heavy-deps-cpu.in` and `scripts/heavy-deps-cuda.in`. `make pkg-compile-heavy` resolves them against the matching Torch build and `uv.lock`, then writes the hash-locked install lists without the Torch wheel. The Dockerfiles install those lists into Torchbase's virtual environment.
 
 ## CI and releases
 

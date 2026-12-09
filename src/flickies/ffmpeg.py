@@ -25,6 +25,7 @@ from pathlib import Path
 from typing import Any
 
 from flickies.errors import CODE_BAD_REQUEST, CODE_FFMPEG_FAILED, http_error
+from flickies.schema import Effect
 from flickies.video_edits import (
     Compose,
     Crop,
@@ -822,7 +823,7 @@ class FFmpeg:
                     400, CODE_BAD_REQUEST, "transitions must leave frames between overlaps"
                 )
         if any(
-            join.effect != "cut" and not overlap
+            join.effect is not Effect.cut and not overlap
             for join, overlap in zip(joins, overlaps, strict=True)
         ):
             raise http_error(400, CODE_BAD_REQUEST, "transition duration is shorter than one frame")
@@ -847,13 +848,13 @@ class FFmpeg:
         elapsed = durations[0]
         for index, join in enumerate(joins, start=1):
             overlap = overlaps[index - 1]
-            if join.effect == "cut":
+            if join.effect is Effect.cut:
                 graph.append(f"{video}[v{index}]concat=n=2:v=1:a=0,settb=1/1000000[vj{index}]")
                 if has_audio:
                     graph.append(f"{audio}[a{index}]concat=n=2:v=0:a=1[aj{index}]")
             else:
                 graph.append(
-                    f"{video}[v{index}]xfade=transition={join.effect}:duration={overlap}:offset={elapsed - overlap}[vj{index}]"
+                    f"{video}[v{index}]xfade=transition={join.effect.value}:duration={overlap}:offset={elapsed - overlap}[vj{index}]"
                 )
                 if has_audio:
                     graph.append(f"{audio}[a{index}]acrossfade=d={overlap}[aj{index}]")

@@ -32,7 +32,7 @@ The Wav2Lip engines need the opt-in on the server. Restart the container with `-
 
 ### 400 `latentsync-1.5 is CUDA-only; FLICKIES_DEVICE=cuda required.`
 
-The CUDA image started without a visible GPU. Add `--gpus all` and check the NVIDIA Container Toolkit with `docker run --rm --gpus all nvidia/cuda:12.4.1-base-ubuntu22.04 nvidia-smi`.
+The CUDA image started without a visible GPU. Add `--gpus all` and check the NVIDIA Container Toolkit with `docker run --rm --gpus all psyb0t/torchbase:py3.12-torch2.14-latest-cu126 nvidia-smi`.
 
 ### Plain-text `500 Internal Server Error` from lipsync on the CPU image
 

@@ -1,74 +1,45 @@
 # syntax=docker/dockerfile:1.7
-#
-# CPU image — python:3.12-slim + ffmpeg + torch CPU + Wav2Lip (+ S3FD) + GFPGAN-CPU.
-# Heavy CUDA-only engines (LatentSync 1.5) live in Dockerfile.cuda.
-# Wav2Lip CPU is feasible for short clips (~1-3 fps with face-detection bottleneck).
-#
-# Supply chain:
-#   1. Lightweight runtime deps (fastapi/uvicorn/pydantic/httpx/mcp) via
-#      `uv sync --frozen --no-dev --no-editable` against uv.lock — uv verifies
-#      sdist/wheel hashes from the lockfile.
-#   2. Heavy ML deps (torch/cv2/librosa/...) via `uv pip install --require-hashes`
-#      against requirements-heavy-cpu.txt — compiled by scripts/compile_heavy_deps.sh.
 
-FROM python:3.12-slim-bookworm AS base
-
-# MCP Registry ownership marker — required for io.github.psyb0t/flickies listing.
+FROM psyb0t/torchbase:py3.12-torch2.14-latest-cpu-ubuntu24.04
 LABEL io.modelcontextprotocol.server.name="io.github.psyb0t/flickies"
 
-ENV PYTHONDONTWRITEBYTECODE=1 \
-    PYTHONUNBUFFERED=1 \
-    PIP_DISABLE_PIP_VERSION_CHECK=1 \
-    UV_COMPILE_BYTECODE=1 \
+USER root
+ENV UV_COMPILE_BYTECODE=1 \
     UV_LINK_MODE=copy \
-    UV_PROJECT_ENVIRONMENT=/opt/venv \
-    PATH=/opt/venv/bin:${PATH} \
     HF_HOME=/data/hf
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
-        ffmpeg imagemagick fonts-dejavu-core \
-        curl \
-        ca-certificates \
-        libgl1 \
-        libglib2.0-0 \
+        ffmpeg imagemagick fonts-dejavu-core curl ca-certificates libgl1 libglib2.0-0t64 \
     && rm -rf /var/lib/apt/lists/*
 
-COPY --from=ghcr.io/astral-sh/uv:0.11.15 /uv /usr/local/bin/uv
+COPY --from=ghcr.io/astral-sh/uv:0.11.15@sha256:e590846f4776907b254ac0f44b5b380347af5d90d668138ca7938d1b0c2f98d3 /uv /usr/local/bin/uv
 
 WORKDIR /app
 
-# 1) Light deps from uv.lock — hash-verified, reproducible.
+# Keep Torchbase's Torch installed while adding Flickies and its dependencies.
 COPY pyproject.toml uv.lock ./
 COPY src ./src
-RUN --mount=type=cache,target=/root/.cache/uv \
-    uv sync --frozen --no-dev --no-editable
-
-# 2) Heavy stack — torch CPU + cv2 + librosa + numpy + numba + scipy + soundfile + tqdm.
-#    Versions pinned in requirements-heavy-cpu.txt (compiled by
-#    scripts/compile_heavy_deps.sh). Most lines also carry --hash; a small number
-#    of torch-transitive deps (jinja2/filelock/fsspec/...) don't have hashes
-#    captured under the current pytorch-wheel-index + uv combo. TODO: enable
-#    `--require-hashes` once that resolves. The exclude-newer date gate in
-#    pyproject.toml + the version pins are the supply-chain backstop today.
 COPY requirements-heavy-cpu.txt ./
 RUN --mount=type=cache,target=/root/.cache/uv \
-    uv pip install --python /opt/venv/bin/python --no-config \
-        --extra-index-url https://download.pytorch.org/whl/cpu \
-        --index-strategy unsafe-best-match \
-        -r requirements-heavy-cpu.txt
+    uv export --frozen --no-dev --no-emit-project --quiet --output-file /tmp/flickies-api.txt \
+    && uv pip install --python "$VIRTUAL_ENV/bin/python" --require-hashes --no-deps -r /tmp/flickies-api.txt \
+    && uv pip install --python "$VIRTUAL_ENV/bin/python" --no-deps . \
+    && rm /tmp/flickies-api.txt \
+    && uv pip install --no-config --python "$VIRTUAL_ENV/bin/python" \
+        --torch-backend cpu --require-hashes --no-deps -r requirements-heavy-cpu.txt \
+    && uv pip check --python "$VIRTUAL_ENV/bin/python"
 
-# basicsr (GFPGAN's dep) does `from torchvision.transforms.functional_tensor
-# import rgb_to_grayscale` — the `functional_tensor` module was removed in
-# torchvision 0.17. Community-standard patch: rewrite the import.
+# BasicSR imports a torchvision path removed in torchvision 0.17.
 RUN sed -i 's|from torchvision.transforms.functional_tensor import rgb_to_grayscale|from torchvision.transforms.functional import rgb_to_grayscale|' \
-        /opt/venv/lib/python3.12/site-packages/basicsr/data/degradations.py \
-    && python -c "from basicsr.data import degradations; print('basicsr import OK')"
+        "$VIRTUAL_ENV/lib/python3.12/site-packages/basicsr/data/degradations.py" \
+    && python -c "import torch; from basicsr.data import degradations; assert torch.__version__ == '2.14.0+cpu'"
 
 COPY engines.json /app/engines.json
-COPY entrypoint.sh /app/entrypoint.sh
-RUN chmod +x /app/entrypoint.sh
+COPY --chmod=755 entrypoint.sh /app/entrypoint.sh
+RUN install -d -o 1000 -g 1000 /data
 
-RUN mkdir -p /data
-
+WORKDIR /data
+USER 1000:1000
 EXPOSE 8000
+HEALTHCHECK --interval=10s --timeout=3s --start-period=30s CMD ["python", "-c", "import os; from urllib.request import urlopen; urlopen('http://127.0.0.1:' + os.getenv('FLICKIES_PORT', '8000') + '/healthz', timeout=2).close()"]
 ENTRYPOINT ["/app/entrypoint.sh"]

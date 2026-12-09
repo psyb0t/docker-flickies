@@ -19,5 +19,5 @@ Covers the ML engines in `src/flickies/engines/`, `engines.json`, weight downloa
 ## Dependencies and images
 
 - **ENG7:** Light runtime dependencies change only through `make pkg-add`, `pkg-remove`, `pkg-update` or `pkg-upgrade`, which move `exclude-newer` in `pyproject.toml` first; never hand-edit `uv.lock`. The ML stack changes by editing `scripts/heavy-deps-cpu.in` or `scripts/heavy-deps-cuda.in` and running `make pkg-compile-heavy`; never hand-edit `requirements-heavy-*.txt`.
-- **ENG8:** CUDA-only libraries go only in `scripts/heavy-deps-cuda.in`, and the engine that needs them is `cuda_only: true` in `engines.json`. Base images and the uv image are pinned by tag (`python:3.12-slim-bookworm`, `nvidia/cuda:12.4.1-cudnn-runtime-ubuntu22.04`, `ghcr.io/astral-sh/uv:0.11.15`).
-- **ENG9:** Keep the basicsr `functional_tensor` patch in `Dockerfile`, `Dockerfile.cuda` and `entrypoint.sh` in step; the build step runs an import check so a broken patch fails the build.
+- **ENG8:** CUDA-only libraries go only in `scripts/heavy-deps-cuda.in`, and the engine that needs them is `cuda_only: true` in `engines.json`. Use the Ubuntu 24.04 Torchbase variants for CPU and CUDA. Install engine dependencies into `/opt/torch-venv` and keep the inherited Torch wheel. Pin the external uv image by digest.
+- **ENG9:** Keep the BasicSR `functional_tensor` patch in `Dockerfile` and `Dockerfile.cuda` in step. Apply it at build time and check the import before publishing.
