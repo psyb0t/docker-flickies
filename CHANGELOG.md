@@ -4,6 +4,15 @@ All notable changes per release. Versions follow [semver](https://semver.org)
 pre-1.0 conventions: minor bumps may include breaking REST changes (called
 out explicitly), patch bumps are docs / build / fixes only.
 
+## [0.6.0] - 2026-12-14
+
+Flickies can track faces and frame portrait videos through REST and MCP.
+
+- Set `FLICKIES_ENABLED_ENGINES=none` to turn off lipsync and face restoration on editing-only instances.
+- Track faces across a video with timestamped boxes and configurable sampling presets.
+- Render portrait MP4s with a webcam crop above the full source. Set the canvas,
+  panel ratio, and a camera search area or fixed crop for each layout.
+
 ## [0.5.0] - 2026-12-09
 
 Both images now run on Ubuntu 24.04 with PyTorch 2.14 and FFmpeg 6.1.

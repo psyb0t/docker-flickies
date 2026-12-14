@@ -290,6 +290,8 @@ These endpoints use the standard video input, output and async job fields. Stage
 | `POST /v1/video/compose` | Pass a staged `second_path`. Set `layout` to `horizontal`, `vertical` or `pip`. Choose `audio` from `first`, `second` or `none`. The output ends with the shorter clip. Canvas dimensions must be multiples of eight. |
 | `POST /v1/video/scenes` | Detect scene cuts with FFmpeg. `threshold` defaults to 10 on a 0 to 100 scale. Smaller values detect more cuts. `artifacts: "none"` writes JSON with `start_sec`, `end_sec` and `score` per shot. Choose `frames` or `clips` for a ZIP with `scenes.json` and one JPEG or MP4 per shot. `max_scenes` defaults to 50 and caps at 200. |
 | `POST /v1/video/analyze` | Report black, frozen and silent intervals as JSON with `kind`, `start_sec` and `end_sec` per event. Use `black_min_sec`, `freeze_min_sec`, `silence_min_sec` and `silence_db` to tune detection. |
+| `POST /v1/video/face_tracks` | Write timestamped face detections and tracks as JSON. |
+| `POST /v1/video/reframe` | Fit the whole source or stack a webcam crop above it in an MP4. |
 | `POST /v1/video/frames` | Sample JPEGs at least `sample_interval_sec` apart (default 1). The ZIP includes `frames.json` mapping filenames to timestamps. `max_frames` defaults to 60 and caps at 120. |
 
 For per-join effects, see the [concat operation](#post-v1videoconcat).
@@ -297,6 +299,65 @@ For per-join effects, see the [concat operation](#post-v1videoconcat).
 On `transcode`, set `max_size_bytes` to request a size ceiling of at least 65536 bytes. This mode uses H.264 and AAC in MP4 and rejects a simultaneous CRF. It returns an error if the clip cannot fit.
 
 On `thumbnail_grid`, `timestamps: true` labels cells with timecodes and `layout: "review"` adds spacing. Either option samples across the full clip.
+
+### Face tracks and portrait reframing
+
+Use `POST /v1/video/face_tracks` to analyze a staged video. Fetch the
+result with `GET /v1/files/{path}`. All face boxes use fractional
+`x`, `y`, `width` and `height` relative to the displayed frame, with the
+origin at the top left. The result includes `duration_sec`, the actual
+`sample_times_sec`, `tracks` with a clip-local `id` and `observations`,
+and `layouts`. Each observation has `time_sec`, `box` and `confidence`.
+
+| Tracking preset | Sampling interval | Maximum input edge | Confidence floor | Layouts |
+| --- | --- | --- | --- | --- |
+| `balanced` (default) | 1 s | 640 px | 0.80 | None |
+| `small_faces` | 0.5 s | 960 px | 0.70 | None |
+| `webcam` | 1 s | 960 px | 0.75 | Estimated webcam layout spans |
+
+Override `sample_interval_sec` (0.25 to 60), `detection_size` (320 to
+1920), or `min_confidence` (0.1 to 1). Flickies increases the interval on
+long inputs to fit `max_samples` (2 to 1200, default 240). The `webcam`
+preset requires `min_stable_samples` consecutive samples (2 to 30,
+default 3). Set `search_region` to keep faces whose center falls in a
+known part of the frame and keep the inferred crop inside it.
+
+A layout span has `start_sec`, `end_sec` (exclusive), `layout` and a
+proposed `region` for an inset. `webcam_overlay` means a stable small face
+in a corner or the requested region. `full_screen` means a large central
+face. `no_camera` means no face was detected in the sampled area.
+`unknown` covers unclear layouts, including competing insets. These
+are framing estimates. A face can belong to a guest, in-game character
+or someone in a video playing on the stream. Set a search region if the
+channel has a consistent webcam position.
+
+`POST /v1/video/reframe` defaults to `portrait_fit`, which puts the
+entire source in the center of the canvas. With `webcam_split`, the top
+panel shows the selected webcam region and the bottom panel shows
+the entire source. Full-screen, ambiguous and no-camera spans use the
+centered layout. Both panels preserve aspect ratio and use black
+padding by default. Flickies keeps the first audio track unless
+`audio` is `none`.
+
+Set an even canvas `width` and `height` (16 to 4096, defaults
+1080 and 1920), `top_ratio` (0.15 to 0.85, default 0.5), or
+`background` (six RGB hex digits). With `webcam_split`, optionally
+set `tracking` using the `webcam` preset and overrides, or supply
+`top_region` to crop a fixed rectangle for the whole clip. Automatic
+layout rendering accepts up to 100 inset spans per source.
+
+```json
+{
+  "file_path": "uploads/clip.mp4",
+  "output_path": "out/portrait.mp4",
+  "preset": "webcam_split",
+  "top_ratio": 0.45,
+  "tracking": {
+    "preset": "webcam",
+    "search_region": {"x": 0, "y": 0.35, "width": 0.25, "height": 0.35}
+  }
+}
+```
 
 ## Webhooks
 

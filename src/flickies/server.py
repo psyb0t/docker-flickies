@@ -53,6 +53,7 @@ from flickies.errors import (
     EngineBusy,
     http_error,
 )
+from flickies.face_tracking import FaceTracking, Reframe
 from flickies.fetch import fetch_to_temp, loggable_url, put_file
 from flickies.ffmpeg import FFmpeg
 from flickies.files import (
@@ -794,6 +795,20 @@ def build_app() -> FastAPI:
         spec = _edit_spec(QualityAnalysis, body)
         return await _ffmpeg_handler(
             body, "json", lambda eng, src, out: eng.analyze(src, out, spec)
+        )
+
+    @app.post("/v1/video/face_tracks")
+    async def post_face_tracks(body: dict[str, Any]) -> JSONResponse:
+        spec = _edit_spec(FaceTracking, body)
+        return await _ffmpeg_handler(
+            body, "json", lambda eng, src, out: eng.face_tracks(src, out, spec, cfg.data_dir)
+        )
+
+    @app.post("/v1/video/reframe")
+    async def post_reframe(body: dict[str, Any]) -> JSONResponse:
+        spec = _edit_spec(Reframe, body)
+        return await _ffmpeg_handler(
+            body, "mp4", lambda eng, src, out: eng.reframe(src, out, spec, cfg.data_dir)
         )
 
     @app.post("/v1/video/frames")

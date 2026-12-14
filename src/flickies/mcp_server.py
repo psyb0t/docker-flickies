@@ -17,6 +17,7 @@ Tools:
   - crop, compose       — layout and framing
   - scenes, analyze     — cut and quality reports
   - frames              — timestamped frame samples
+  - face_tracks, reframe — face tracking and portrait layout
 
 Mirror of the REST surface; argument shapes match openapi.yaml so
 generated TS/Go/Python clients can be used interchangeably with MCP.
@@ -37,6 +38,7 @@ from mcp.server.fastmcp import FastMCP
 from flickies.config import Config
 from flickies.engines._license_gate import NonCommercialOptInRequired
 from flickies.engines._registry import EngineNotRegistered, Registry
+from flickies.face_tracking import FaceTracking, Reframe, Region, TrackingPreset
 from flickies.fetch import fetch_to_temp
 from flickies.ffmpeg import FFmpeg
 from flickies.files import files_dir, resolve_existing, resolve_safe
@@ -606,6 +608,70 @@ def build_mcp_server(
         spec = SampleFrames(sample_interval_sec=sample_interval_sec, max_frames=max_frames)
         return await _edit(
             file_path, file_url, output_path, ".zip", lambda src, dst: ffmpeg.frames(src, dst, spec)
+        )
+
+    @mcp.tool()
+    async def face_tracks(
+        preset: TrackingPreset = "balanced",
+        sample_interval_sec: float | None = None,
+        max_samples: int = 240,
+        detection_size: int | None = None,
+        min_confidence: float | None = None,
+        min_stable_samples: int = 3,
+        search_region: Region | None = None,
+        file_path: str | None = None,
+        file_url: str | None = None,
+        output_path: str | None = None,
+    ) -> dict[str, Any]:
+        """Detect faces across a video and write normalized boxes with timestamps."""
+        spec = FaceTracking(
+            preset=preset,
+            sample_interval_sec=sample_interval_sec,
+            max_samples=max_samples,
+            detection_size=detection_size,
+            min_confidence=min_confidence,
+            min_stable_samples=min_stable_samples,
+            search_region=search_region,
+        )
+        return await _edit(
+            file_path,
+            file_url,
+            output_path,
+            ".json",
+            lambda src, dst: ffmpeg.face_tracks(src, dst, spec, cfg.data_dir),
+        )
+
+    @mcp.tool()
+    async def reframe(
+        preset: Literal["portrait_fit", "webcam_split"] = "portrait_fit",
+        width: int = 1080,
+        height: int = 1920,
+        top_ratio: float = 0.5,
+        background: str = "000000",
+        audio: Literal["source", "none"] = "source",
+        tracking: FaceTracking | None = None,
+        top_region: Region | None = None,
+        file_path: str | None = None,
+        file_url: str | None = None,
+        output_path: str | None = None,
+    ) -> dict[str, Any]:
+        """Fit a video to a portrait canvas or place a webcam region above the full source."""
+        spec = Reframe(
+            preset=preset,
+            width=width,
+            height=height,
+            top_ratio=top_ratio,
+            background=background,
+            audio=audio,
+            tracking=tracking,
+            top_region=top_region,
+        )
+        return await _edit(
+            file_path,
+            file_url,
+            output_path,
+            ".mp4",
+            lambda src, dst: ffmpeg.reframe(src, dst, spec, cfg.data_dir),
         )
 
     return mcp

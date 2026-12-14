@@ -70,6 +70,14 @@ Nothing cleans up `/data/files/`. Results, async job outputs and uploads stay un
 
 ## Model weights
 
+Face tracking runs on the CPU in both images. On the first tracking request,
+Flickies fetches OpenCV's [YuNet weights](https://huggingface.co/opencv/face_detection_yunet)
+from a pinned revision and verifies their SHA-256 checksum. For offline use,
+place `face_detection_yunet_2023mar.onnx` under `/data/models/yunet/`.
+YuNet is distributed under the [MIT license](https://huggingface.co/opencv/face_detection_yunet/blob/3cc26e7f1014a5ee5d74a42acee58bafc9d0a310/LICENSE).
+Fixed-region reframes and `portrait_fit` need no model weights.
+Set `FLICKIES_ENABLED_ENGINES=none` on a dedicated editing or webcam instance to disable lipsync and face restoration. Set `FLICKIES_MODEL_DOWNLOAD=on-demand` to avoid any boot-time downloads.
+
 Engines download their weights from Hugging Face the first time they load. Each download pulls the whole repository, not one file, so the cache matches upstream and any other Hugging Face aware tool sharing the mount can reuse it.
 
 | Engine | Repository | Notes |

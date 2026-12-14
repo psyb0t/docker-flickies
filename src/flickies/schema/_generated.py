@@ -870,6 +870,120 @@ class VideoAnalyzeRequest(BaseModel):
     ] = -40
 
 
+class NormalizedVideoRegion(BaseModel):
+    x: Annotated[float, Field(ge=0.0, le=1.0)]
+    y: Annotated[float, Field(ge=0.0, le=1.0)]
+    width: Annotated[float, Field(gt=0.0, le=1.0)]
+    height: Annotated[float, Field(gt=0.0, le=1.0)]
+
+
+class Preset(StrEnum):
+    balanced = 'balanced'
+    small_faces = 'small_faces'
+    webcam = 'webcam'
+
+
+class FaceTrackingOptions(BaseModel):
+    preset: Preset = 'balanced'
+    sample_interval_sec: Annotated[
+        float | None,
+        Field(
+            description='Override the preset sampling interval. May be increased to cover the source within max_samples.',
+            ge=0.25,
+            le=60.0,
+        ),
+    ] = None
+    max_samples: Annotated[int, Field(ge=2, le=1200)] = 240
+    detection_size: Annotated[
+        int | None,
+        Field(
+            description='Maximum width or height of detector input in pixels.',
+            ge=320,
+            le=1920,
+        ),
+    ] = None
+    min_confidence: Annotated[float | None, Field(ge=0.1, le=1.0)] = None
+    min_stable_samples: Annotated[int, Field(ge=2, le=30)] = 3
+    search_region: NormalizedVideoRegion | None = None
+
+
+class VideoFaceTracksRequest(BaseModel):
+    file_path: Annotated[
+        str | None, Field(description='Staged input path. Provide exactly one input.')
+    ] = None
+    file_url: Annotated[AnyUrl | None, Field(description='HTTP(S) input URL.')] = None
+    output_path: Annotated[
+        str | None, Field(description='Staged output path in synchronous mode.')
+    ] = None
+    output_url: Annotated[
+        AnyUrl | None, Field(description='Presigned PUT URL in synchronous mode.')
+    ] = None
+    async_job: Annotated[
+        bool, Field(description='Schedule the job and stage the result under jobs/.')
+    ] = False
+    webhook_url: Annotated[
+        AnyUrl | None, Field(description='Callback URL for asynchronous completion.')
+    ] = None
+    preset: Preset = 'balanced'
+    sample_interval_sec: Annotated[
+        float | None,
+        Field(
+            description='Override the preset sampling interval. May be increased to cover the source within max_samples.',
+            ge=0.25,
+            le=60.0,
+        ),
+    ] = None
+    max_samples: Annotated[int, Field(ge=2, le=1200)] = 240
+    detection_size: Annotated[
+        int | None,
+        Field(
+            description='Maximum width or height of detector input in pixels.',
+            ge=320,
+            le=1920,
+        ),
+    ] = None
+    min_confidence: Annotated[float | None, Field(ge=0.1, le=1.0)] = None
+    min_stable_samples: Annotated[int, Field(ge=2, le=30)] = 3
+    search_region: NormalizedVideoRegion | None = None
+
+
+class Preset2(StrEnum):
+    portrait_fit = 'portrait_fit'
+    webcam_split = 'webcam_split'
+
+
+class Audio1(StrEnum):
+    source = 'source'
+    none = 'none'
+
+
+class VideoReframeRequest(BaseModel):
+    file_path: Annotated[
+        str | None, Field(description='Staged input path. Provide exactly one input.')
+    ] = None
+    file_url: Annotated[AnyUrl | None, Field(description='HTTP(S) input URL.')] = None
+    output_path: Annotated[
+        str | None, Field(description='Staged output path in synchronous mode.')
+    ] = None
+    output_url: Annotated[
+        AnyUrl | None, Field(description='Presigned PUT URL in synchronous mode.')
+    ] = None
+    async_job: Annotated[
+        bool, Field(description='Schedule the job and stage the result under jobs/.')
+    ] = False
+    webhook_url: Annotated[
+        AnyUrl | None, Field(description='Callback URL for asynchronous completion.')
+    ] = None
+    preset: Preset2 = 'portrait_fit'
+    width: Annotated[int, Field(ge=16, le=4096, multiple_of=2)] = 1080
+    height: Annotated[int, Field(ge=16, le=4096, multiple_of=2)] = 1920
+    top_ratio: Annotated[float, Field(ge=0.15, le=0.85)] = 0.5
+    background: Annotated[str, Field(pattern='^[a-fA-F0-9]{6}$')] = '000000'
+    audio: Audio1 = 'source'
+    tracking: FaceTrackingOptions | None = None
+    top_region: NormalizedVideoRegion | None = None
+
+
 class VideoFramesRequest(BaseModel):
     file_path: Annotated[
         str | None, Field(description='Staged input path. Provide exactly one input.')

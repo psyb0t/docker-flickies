@@ -2,7 +2,7 @@ openapi: "3.0.3"
 
 info:
   title: flickies
-  version: "0.5.0"
+  version: "0.6.0"
   description: |
     Self-hosted video REST + MCP API. Lipsync (Wav2Lip + LatentSync 1.5),
     face restoration (GFPGAN), ffmpeg-driven video ops, async jobs, webhooks.
@@ -685,6 +685,70 @@ components:
         silence_min_sec: {type: number, minimum: 0.05, maximum: 60, default: 0.5, description: "Shortest quiet interval to report, in seconds." }
         silence_db: {type: number, minimum: -90, maximum: -5, default: -40, description: "Audio level in decibels below which a signal is considered silent." }
 
+    NormalizedVideoRegion:
+      type: object
+      required: [x, y, width, height]
+      description: "Rectangle in fractions of the displayed video frame, with origin at the top left."
+      properties:
+        x: {type: number, minimum: 0, maximum: 1}
+        y: {type: number, minimum: 0, maximum: 1}
+        width: {type: number, minimum: 0, exclusiveMinimum: true, maximum: 1}
+        height: {type: number, minimum: 0, exclusiveMinimum: true, maximum: 1}
+
+    FaceTrackingOptions:
+      type: object
+      properties:
+        preset: {type: string, enum: [balanced, small_faces, webcam], default: balanced}
+        sample_interval_sec: {type: number, nullable: true, minimum: 0.25, maximum: 60, description: "Override the preset sampling interval. May be increased to cover the source within max_samples."}
+        max_samples: {type: integer, minimum: 2, maximum: 1200, default: 240}
+        detection_size: {type: integer, nullable: true, minimum: 320, maximum: 1920, description: "Maximum width or height of detector input in pixels."}
+        min_confidence: {type: number, nullable: true, minimum: 0.1, maximum: 1}
+        min_stable_samples: {type: integer, minimum: 2, maximum: 30, default: 3}
+        search_region:
+          $ref: "#/components/schemas/NormalizedVideoRegion"
+
+
+    VideoFaceTracksRequest:
+      type: object
+      description: "Track visible faces across sampled video frames and optionally estimate webcam layout spans."
+      properties:
+        file_path: {type: string, nullable: true, description: "Staged input path. Provide exactly one input."}
+        file_url: {type: string, format: uri, nullable: true, description: "HTTP(S) input URL."}
+        output_path: {type: string, nullable: true, description: "Staged output path in synchronous mode."}
+        output_url: {type: string, format: uri, nullable: true, description: "Presigned PUT URL in synchronous mode."}
+        async_job: {type: boolean, default: false, description: "Schedule the job and stage the result under jobs/."}
+        webhook_url: {type: string, format: uri, nullable: true, description: "Callback URL for asynchronous completion."}
+        preset: {type: string, enum: [balanced, small_faces, webcam], default: balanced}
+        sample_interval_sec: {type: number, nullable: true, minimum: 0.25, maximum: 60, description: "Override the preset sampling interval. May be increased to cover the source within max_samples."}
+        max_samples: {type: integer, minimum: 2, maximum: 1200, default: 240}
+        detection_size: {type: integer, nullable: true, minimum: 320, maximum: 1920, description: "Maximum width or height of detector input in pixels."}
+        min_confidence: {type: number, nullable: true, minimum: 0.1, maximum: 1}
+        min_stable_samples: {type: integer, minimum: 2, maximum: 30, default: 3}
+        search_region:
+          $ref: "#/components/schemas/NormalizedVideoRegion"
+
+
+    VideoReframeRequest:
+      type: object
+      description: "Fit the entire source to a canvas or place a webcam region above the complete source video."
+      properties:
+        file_path: {type: string, nullable: true, description: "Staged input path. Provide exactly one input."}
+        file_url: {type: string, format: uri, nullable: true, description: "HTTP(S) input URL."}
+        output_path: {type: string, nullable: true, description: "Staged output path in synchronous mode."}
+        output_url: {type: string, format: uri, nullable: true, description: "Presigned PUT URL in synchronous mode."}
+        async_job: {type: boolean, default: false, description: "Schedule the job and stage the result under jobs/."}
+        webhook_url: {type: string, format: uri, nullable: true, description: "Callback URL for asynchronous completion."}
+        preset: {type: string, enum: [portrait_fit, webcam_split], default: portrait_fit}
+        width: {type: integer, minimum: 16, maximum: 4096, multipleOf: 2, default: 1080}
+        height: {type: integer, minimum: 16, maximum: 4096, multipleOf: 2, default: 1920}
+        top_ratio: {type: number, minimum: 0.15, maximum: 0.85, default: 0.5}
+        background: {type: string, pattern: '^[a-fA-F0-9]{6}$', default: "000000"}
+        audio: {type: string, enum: [source, none], default: source}
+        tracking:
+          $ref: "#/components/schemas/FaceTrackingOptions"
+        top_region:
+          $ref: "#/components/schemas/NormalizedVideoRegion"
+
     VideoFramesRequest:
       type: object
       description: "Extract timestamped JPEG samples into a ZIP with a frames.json manifest."
@@ -1297,6 +1361,74 @@ paths:
             example:
               file_path: "uploads/clip.mp4"
               output_path: "out/analysis.json"
+      responses:
+        "200":
+          description: Output written.
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: "#/components/schemas/StagedOutputResponse"
+                  - $ref: "#/components/schemas/UrlOutputResponse"
+        "202":
+          description: Job accepted.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/JobAcceptedResponse" }
+        "400": { $ref: "#/components/responses/400" }
+        "401": { $ref: "#/components/responses/401" }
+        "404": { $ref: "#/components/responses/404" }
+        "422": { $ref: "#/components/responses/422" }
+
+  /v1/video/face_tracks:
+    post:
+      tags: [Video Transform]
+      summary: "Track faces in a video"
+      operationId: postVideoFaceTracks
+      description: "Write normalized face boxes and timestamped tracks to JSON. The webcam preset also estimates layout spans."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/VideoFaceTracksRequest" }
+            example:
+              file_path: "uploads/clip.mp4"
+              preset: "webcam"
+              output_path: "out/face_tracks.json"
+      responses:
+        "200":
+          description: Output written.
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: "#/components/schemas/StagedOutputResponse"
+                  - $ref: "#/components/schemas/UrlOutputResponse"
+        "202":
+          description: Job accepted.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/JobAcceptedResponse" }
+        "400": { $ref: "#/components/responses/400" }
+        "401": { $ref: "#/components/responses/401" }
+        "404": { $ref: "#/components/responses/404" }
+        "422": { $ref: "#/components/responses/422" }
+
+  /v1/video/reframe:
+    post:
+      tags: [Video Transform]
+      summary: "Reframe a video for a different canvas"
+      operationId: postVideoReframe
+      description: "Fit the full source or stack a known or inferred webcam region above it. Other spans use a centered fit."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/VideoReframeRequest" }
+            example:
+              file_path: "uploads/clip.mp4"
+              preset: "webcam_split"
+              output_path: "out/reframe.mp4"
       responses:
         "200":
           description: Output written.

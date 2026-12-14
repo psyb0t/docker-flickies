@@ -7,6 +7,7 @@ import os
 from dataclasses import dataclass, field
 from pathlib import Path
 
+DISABLED_ENGINES = "none"
 _TRUTHY = frozenset({"1", "true", "yes", "on"})
 
 
@@ -45,6 +46,9 @@ def load() -> Config:
     engines = json.loads(engines_file.read_text()).get("engines", {})
 
     enabled_raw = _env("FLICKIES_ENABLED_ENGINES", "").strip()
+    if enabled_raw == DISABLED_ENGINES:
+        engines = {}
+        enabled_raw = ""
     enabled = frozenset(s for s in (e.strip() for e in enabled_raw.split(",")) if s)
 
     data_dir = Path(_env("FLICKIES_DATA_DIR", "/data"))

@@ -1,6 +1,6 @@
 ---
 title: "MCP and agents"
-description: "The 11 flickies MCP tools at /v1/mcp, how they differ from REST, and installing the flickies skill and plugin in Claude Code, Codex and OpenClaw."
+description: "The 20 flickies MCP tools at /v1/mcp, how they differ from REST, and installing the flickies skill and plugin in Claude Code, Codex and OpenClaw."
 nav_order: 7
 ---
 
@@ -33,6 +33,8 @@ The server is built in [src/flickies/mcp_server.py](https://github.com/psyb0t/do
 | `compose` | `file_path` or `file_url`, operation options, `output_path` | `POST /v1/video/compose` |
 | `scenes` | `file_path` or `file_url`, operation options, `output_path` | `POST /v1/video/scenes` |
 | `analyze` | `file_path` or `file_url`, operation options, `output_path` | `POST /v1/video/analyze` |
+| `face_tracks` | `file_path` or `file_url`, tracking options, `output_path` | `POST /v1/video/face_tracks` |
+| `reframe` | `file_path` or `file_url`, canvas and framing options, `output_path` | `POST /v1/video/reframe` |
 | `frames` | `file_path` or `file_url`, operation options, `output_path` | `POST /v1/video/frames` |
 
 Field meanings and defaults match the [REST API](api.md). The `concat` tool accepts the same [transition presets](api.md#post-v1videoconcat) as REST. Video-producing tools return `{"path": "<output_path>", "size": <bytes>}`.

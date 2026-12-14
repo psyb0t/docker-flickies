@@ -16,6 +16,7 @@ import asyncio
 import contextlib
 import json
 import logging
+import math
 import re
 import shlex
 import shutil
@@ -25,6 +26,16 @@ from pathlib import Path
 from typing import Any
 
 from flickies.errors import CODE_BAD_REQUEST, CODE_FFMPEG_FAILED, http_error
+from flickies.face_tracking import (
+    FaceTracking,
+    LayoutSpan,
+    Reframe,
+    build_tracks,
+    detect_samples,
+    face_report,
+    webcam_layouts,
+)
+from flickies.reframe import reframe_graph
 from flickies.schema import Effect
 from flickies.video_edits import (
     Compose,
@@ -122,6 +133,8 @@ _SAFE_VIDEO = (
     "-format_whitelist",
     "mov,matroska,webm,avi,mpegts,mpeg,mpegvideo,flv,ogg,gif,asf,ivf",
 )
+_DEFAULT_SAMPLE_SIZE = 640
+_MAX_REFRAME_SPANS = 100
 _MAX_SUBTITLE_BYTES = 4 * 1024 * 1024
 
 
@@ -1006,6 +1019,60 @@ class FFmpeg:
             encoding="utf-8",
         )
 
+    async def _track_video(
+        self, src: Path, spec: FaceTracking, data_dir: Path, duration: float
+    ) -> tuple[dict[str, Any], list[LayoutSpan]]:
+        interval = max(spec.interval, duration / (spec.max_samples - 1))
+        with tempfile.TemporaryDirectory(prefix="flickies-faces-") as directory:
+            frames = await self.sample_frames(
+                src, Path(directory), interval, spec.max_samples, max_edge=spec.size
+            )
+            samples = await asyncio.to_thread(detect_samples, frames, spec, data_dir)
+        tracks = build_tracks(samples)
+        layouts = (
+            webcam_layouts(samples, tracks, spec, duration, interval)
+            if spec.preset == "webcam"
+            else []
+        )
+        return face_report(samples, tracks, layouts, duration, interval), layouts
+
+    async def _video_duration(self, src: Path) -> float:
+        meta = await self.info(src, restricted=True)
+        duration = float(meta["duration_sec"])
+        if not math.isfinite(duration) or duration <= 0 or not meta["video_codec"]:
+            raise http_error(
+                400, CODE_BAD_REQUEST, "operation requires a video with known duration"
+            )
+        return duration
+
+    async def face_tracks(self, src: Path, dst: Path, spec: FaceTracking, data_dir: Path) -> None:
+        duration = await self._video_duration(src)
+        report, _ = await self._track_video(src, spec, data_dir, duration)
+        dst.write_text(json.dumps(report), encoding="utf-8")
+
+    async def reframe(self, src: Path, dst: Path, spec: Reframe, data_dir: Path) -> None:
+        duration = await self._video_duration(src)
+        layouts: list[LayoutSpan] = []
+        if spec.preset == "webcam_split" and spec.top_region is None:
+            _, layouts = await self._track_video(
+                src, spec.tracking or FaceTracking(preset="webcam"), data_dir, duration
+            )
+            if sum(span.region is not None for span in layouts) > _MAX_REFRAME_SPANS:
+                raise http_error(400, CODE_BAD_REQUEST, "too many webcam intervals to render")
+        await _run(
+            *_FFMPEG,
+            *_SAFE_VIDEO,
+            "-i",
+            str(src),
+            "-filter_complex",
+            reframe_graph(spec, duration, layouts),
+            "-map",
+            "[video]",
+            *(("-map", "0:a:0?") if spec.audio == "source" else ()),
+            *_MP4,
+            str(dst),
+        )
+
     async def frames(self, src: Path, dst: Path, spec: SampleFrames) -> None:
         with tempfile.TemporaryDirectory(prefix="flickies-frames-") as directory:
             frames = await self.sample_frames(
@@ -1022,8 +1089,19 @@ class FFmpeg:
                     archive.write(path, path.name)
 
     async def sample_frames(
-        self, src: Path, directory: Path, interval: float, limit: int
+        self,
+        src: Path,
+        directory: Path,
+        interval: float,
+        limit: int,
+        *,
+        max_edge: int | None = None,
     ) -> list[tuple[Path, float]]:
+        size = (
+            f"'min(iw,{max_edge})':'min(ih,{max_edge})'"
+            if max_edge is not None
+            else f"{_DEFAULT_SAMPLE_SIZE}:{_DEFAULT_SAMPLE_SIZE}"
+        )
         _, stderr = await _run(
             *_FFMPEG,
             "-loglevel",
@@ -1033,7 +1111,7 @@ class FFmpeg:
             str(src),
             "-an",
             "-vf",
-            f"setpts=PTS-STARTPTS,select='isnan(prev_selected_t)+gte(t-prev_selected_t,{interval})',scale=640:640:force_original_aspect_ratio=decrease,showinfo",
+            f"setpts=PTS-STARTPTS,select='isnan(prev_selected_t)+gte(t-prev_selected_t,{interval})',scale={size}:force_original_aspect_ratio=decrease,showinfo",
             "-vsync",
             "vfr",
             "-frames:v",

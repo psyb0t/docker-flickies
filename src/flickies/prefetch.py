@@ -27,7 +27,7 @@ import os
 import sys
 from pathlib import Path
 
-from flickies.config import model_download_mode
+from flickies.config import DISABLED_ENGINES, model_download_mode
 
 _log = logging.getLogger("flickies.prefetch")
 
@@ -59,6 +59,8 @@ def _wants_cuda() -> bool:
 
 def _selected_slugs() -> list[str]:
     raw = os.environ.get("FLICKIES_ENABLED_ENGINES", "").strip()
+    if raw == DISABLED_ENGINES:
+        return []
     if raw:
         return [s.strip() for s in raw.split(",") if s.strip()]
     if model_download_mode() == "startup" or _is_set("FLICKIES_PREFETCH_ALL"):

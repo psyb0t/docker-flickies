@@ -564,7 +564,9 @@ def test_new_tools_over_mcp(app_client: TestClient, edit_inputs: None) -> None:
         },
     )
     assert tools.status_code == 200, tools.text
-    assert len(tools.json()["result"]["tools"]) == 18
+    names = {tool["name"] for tool in tools.json()["result"]["tools"]}
+    assert len(names) == 20
+    assert {"face_tracks", "reframe"} <= names
     reply = app_client.post(
         "/v1/mcp",
         headers=headers,

@@ -29,6 +29,13 @@ const (
 	BaseVideoOutputRequestOutputFormatWebm BaseVideoOutputRequestOutputFormat = "webm"
 )
 
+// Defines values for FaceTrackingOptionsPreset.
+const (
+	FaceTrackingOptionsPresetBalanced   FaceTrackingOptionsPreset = "balanced"
+	FaceTrackingOptionsPresetSmallFaces FaceTrackingOptionsPreset = "small_faces"
+	FaceTrackingOptionsPresetWebcam     FaceTrackingOptionsPreset = "webcam"
+)
+
 // Defines values for JobStatusResponseStatus.
 const (
 	Cancelled JobStatusResponseStatus = "cancelled"
@@ -59,6 +66,25 @@ const (
 	Pad  VideoCropRequestMode = "pad"
 )
 
+// Defines values for VideoFaceTracksRequestPreset.
+const (
+	VideoFaceTracksRequestPresetBalanced   VideoFaceTracksRequestPreset = "balanced"
+	VideoFaceTracksRequestPresetSmallFaces VideoFaceTracksRequestPreset = "small_faces"
+	VideoFaceTracksRequestPresetWebcam     VideoFaceTracksRequestPreset = "webcam"
+)
+
+// Defines values for VideoReframeRequestAudio.
+const (
+	VideoReframeRequestAudioNone   VideoReframeRequestAudio = "none"
+	VideoReframeRequestAudioSource VideoReframeRequestAudio = "source"
+)
+
+// Defines values for VideoReframeRequestPreset.
+const (
+	PortraitFit VideoReframeRequestPreset = "portrait_fit"
+	WebcamSplit VideoReframeRequestPreset = "webcam_split"
+)
+
 // Defines values for VideoRestoreRequestOutputFormat.
 const (
 	VideoRestoreRequestOutputFormatMkv  VideoRestoreRequestOutputFormat = "mkv"
@@ -77,9 +103,9 @@ const (
 
 // Defines values for VideoScenesRequestArtifacts.
 const (
-	VideoScenesRequestArtifactsClips  VideoScenesRequestArtifacts = "clips"
-	VideoScenesRequestArtifactsFrames VideoScenesRequestArtifacts = "frames"
-	VideoScenesRequestArtifactsNone   VideoScenesRequestArtifacts = "none"
+	Clips  VideoScenesRequestArtifacts = "clips"
+	Frames VideoScenesRequestArtifacts = "frames"
+	None   VideoScenesRequestArtifacts = "none"
 )
 
 // Defines values for VideoSubtitlesRequestMode.
@@ -259,6 +285,25 @@ type ErrorBody struct {
 	Message string `json:"message"`
 }
 
+// FaceTrackingOptions defines model for FaceTrackingOptions.
+type FaceTrackingOptions struct {
+	// DetectionSize Maximum width or height of detector input in pixels.
+	DetectionSize    *int                       `json:"detection_size"`
+	MaxSamples       *int                       `json:"max_samples,omitempty"`
+	MinConfidence    *float32                   `json:"min_confidence"`
+	MinStableSamples *int                       `json:"min_stable_samples,omitempty"`
+	Preset           *FaceTrackingOptionsPreset `json:"preset,omitempty"`
+
+	// SampleIntervalSec Override the preset sampling interval. May be increased to cover the source within max_samples.
+	SampleIntervalSec *float32 `json:"sample_interval_sec"`
+
+	// SearchRegion Rectangle in fractions of the displayed video frame, with origin at the top left.
+	SearchRegion *NormalizedVideoRegion `json:"search_region,omitempty"`
+}
+
+// FaceTrackingOptionsPreset defines model for FaceTrackingOptions.Preset.
+type FaceTrackingOptionsPreset string
+
 // HealthResponse defines model for HealthResponse.
 type HealthResponse struct {
 	// AvailableEngines Engine slugs registered with the server.
@@ -312,6 +357,14 @@ type JobStatusResponse struct {
 
 // JobStatusResponseStatus Current job state. Poll again while the status is pending or running.
 type JobStatusResponseStatus string
+
+// NormalizedVideoRegion Rectangle in fractions of the displayed video frame, with origin at the top left.
+type NormalizedVideoRegion struct {
+	Height float32 `json:"height"`
+	Width  float32 `json:"width"`
+	X      float32 `json:"x"`
+	Y      float32 `json:"y"`
+}
 
 // StagedOutputResponse defines model for StagedOutputResponse.
 type StagedOutputResponse struct {
@@ -513,6 +566,43 @@ type VideoCropRequestMode string
 // VideoExtractAudioRequest Exactly one of file_path / file_url MUST be provided. Enforced at handler boundary.
 type VideoExtractAudioRequest = BaseVideoInputRequest
 
+// VideoFaceTracksRequest Track visible faces across sampled video frames and optionally estimate webcam layout spans.
+type VideoFaceTracksRequest struct {
+	// AsyncJob Schedule the job and stage the result under jobs/.
+	AsyncJob *bool `json:"async_job,omitempty"`
+
+	// DetectionSize Maximum width or height of detector input in pixels.
+	DetectionSize *int `json:"detection_size"`
+
+	// FilePath Staged input path. Provide exactly one input.
+	FilePath *string `json:"file_path"`
+
+	// FileUrl HTTP(S) input URL.
+	FileUrl          *string  `json:"file_url"`
+	MaxSamples       *int     `json:"max_samples,omitempty"`
+	MinConfidence    *float32 `json:"min_confidence"`
+	MinStableSamples *int     `json:"min_stable_samples,omitempty"`
+
+	// OutputPath Staged output path in synchronous mode.
+	OutputPath *string `json:"output_path"`
+
+	// OutputUrl Presigned PUT URL in synchronous mode.
+	OutputUrl *string                       `json:"output_url"`
+	Preset    *VideoFaceTracksRequestPreset `json:"preset,omitempty"`
+
+	// SampleIntervalSec Override the preset sampling interval. May be increased to cover the source within max_samples.
+	SampleIntervalSec *float32 `json:"sample_interval_sec"`
+
+	// SearchRegion Rectangle in fractions of the displayed video frame, with origin at the top left.
+	SearchRegion *NormalizedVideoRegion `json:"search_region,omitempty"`
+
+	// WebhookUrl Callback URL for asynchronous completion.
+	WebhookUrl *string `json:"webhook_url"`
+}
+
+// VideoFaceTracksRequestPreset defines model for VideoFaceTracksRequest.Preset.
+type VideoFaceTracksRequestPreset string
+
 // VideoFramesRequest Extract timestamped JPEG samples into a ZIP with a frames.json manifest.
 type VideoFramesRequest struct {
 	// AsyncJob Schedule the job and stage the result under jobs/.
@@ -617,6 +707,43 @@ type VideoOverlayRequest struct {
 	// Y Vertical pixel offset measured from the top edge.
 	Y *int `json:"y,omitempty"`
 }
+
+// VideoReframeRequest Fit the entire source to a canvas or place a webcam region above the complete source video.
+type VideoReframeRequest struct {
+	// AsyncJob Schedule the job and stage the result under jobs/.
+	AsyncJob   *bool                     `json:"async_job,omitempty"`
+	Audio      *VideoReframeRequestAudio `json:"audio,omitempty"`
+	Background *string                   `json:"background,omitempty"`
+
+	// FilePath Staged input path. Provide exactly one input.
+	FilePath *string `json:"file_path"`
+
+	// FileUrl HTTP(S) input URL.
+	FileUrl *string `json:"file_url"`
+	Height  *int    `json:"height,omitempty"`
+
+	// OutputPath Staged output path in synchronous mode.
+	OutputPath *string `json:"output_path"`
+
+	// OutputUrl Presigned PUT URL in synchronous mode.
+	OutputUrl *string                    `json:"output_url"`
+	Preset    *VideoReframeRequestPreset `json:"preset,omitempty"`
+	TopRatio  *float32                   `json:"top_ratio,omitempty"`
+
+	// TopRegion Rectangle in fractions of the displayed video frame, with origin at the top left.
+	TopRegion *NormalizedVideoRegion `json:"top_region,omitempty"`
+	Tracking  *FaceTrackingOptions   `json:"tracking,omitempty"`
+
+	// WebhookUrl Callback URL for asynchronous completion.
+	WebhookUrl *string `json:"webhook_url"`
+	Width      *int    `json:"width,omitempty"`
+}
+
+// VideoReframeRequestAudio defines model for VideoReframeRequest.Audio.
+type VideoReframeRequestAudio string
+
+// VideoReframeRequestPreset defines model for VideoReframeRequest.Preset.
+type VideoReframeRequestPreset string
 
 // VideoRestoreRequest defines model for VideoRestoreRequest.
 type VideoRestoreRequest struct {
@@ -929,6 +1056,9 @@ type PostVideoCropJSONRequestBody = VideoCropRequest
 // PostVideoExtractAudioJSONRequestBody defines body for PostVideoExtractAudio for application/json ContentType.
 type PostVideoExtractAudioJSONRequestBody = VideoExtractAudioRequest
 
+// PostVideoFaceTracksJSONRequestBody defines body for PostVideoFaceTracks for application/json ContentType.
+type PostVideoFaceTracksJSONRequestBody = VideoFaceTracksRequest
+
 // PostVideoFramesJSONRequestBody defines body for PostVideoFrames for application/json ContentType.
 type PostVideoFramesJSONRequestBody = VideoFramesRequest
 
@@ -943,6 +1073,9 @@ type PostVideoMuxAudioJSONRequestBody = VideoMuxAudioRequest
 
 // PostVideoOverlayJSONRequestBody defines body for PostVideoOverlay for application/json ContentType.
 type PostVideoOverlayJSONRequestBody = VideoOverlayRequest
+
+// PostVideoReframeJSONRequestBody defines body for PostVideoReframe for application/json ContentType.
+type PostVideoReframeJSONRequestBody = VideoReframeRequest
 
 // PostVideoRestoreJSONRequestBody defines body for PostVideoRestore for application/json ContentType.
 type PostVideoRestoreJSONRequestBody = VideoRestoreRequest
@@ -1087,6 +1220,11 @@ type ClientInterface interface {
 
 	PostVideoExtractAudio(ctx context.Context, body PostVideoExtractAudioJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// PostVideoFaceTracksWithBody request with any body
+	PostVideoFaceTracksWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	PostVideoFaceTracks(ctx context.Context, body PostVideoFaceTracksJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// PostVideoFramesWithBody request with any body
 	PostVideoFramesWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
@@ -1111,6 +1249,11 @@ type ClientInterface interface {
 	PostVideoOverlayWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	PostVideoOverlay(ctx context.Context, body PostVideoOverlayJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PostVideoReframeWithBody request with any body
+	PostVideoReframeWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	PostVideoReframe(ctx context.Context, body PostVideoReframeJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// PostVideoRestoreWithBody request with any body
 	PostVideoRestoreWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -1364,6 +1507,30 @@ func (c *Client) PostVideoExtractAudio(ctx context.Context, body PostVideoExtrac
 	return c.Client.Do(req)
 }
 
+func (c *Client) PostVideoFaceTracksWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPostVideoFaceTracksRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) PostVideoFaceTracks(ctx context.Context, body PostVideoFaceTracksJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPostVideoFaceTracksRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 func (c *Client) PostVideoFramesWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewPostVideoFramesRequestWithBody(c.Server, contentType, body)
 	if err != nil {
@@ -1474,6 +1641,30 @@ func (c *Client) PostVideoOverlayWithBody(ctx context.Context, contentType strin
 
 func (c *Client) PostVideoOverlay(ctx context.Context, body PostVideoOverlayJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewPostVideoOverlayRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) PostVideoReframeWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPostVideoReframeRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) PostVideoReframe(ctx context.Context, body PostVideoReframeJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPostVideoReframeRequest(c.Server, body)
 	if err != nil {
 		return nil, err
 	}
@@ -2105,6 +2296,46 @@ func NewPostVideoExtractAudioRequestWithBody(server string, contentType string, 
 	return req, nil
 }
 
+// NewPostVideoFaceTracksRequest calls the generic PostVideoFaceTracks builder with application/json body
+func NewPostVideoFaceTracksRequest(server string, body PostVideoFaceTracksJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPostVideoFaceTracksRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewPostVideoFaceTracksRequestWithBody generates requests for PostVideoFaceTracks with any type of body
+func NewPostVideoFaceTracksRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/video/face_tracks")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("POST", queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewPostVideoFramesRequest calls the generic PostVideoFrames builder with application/json body
 func NewPostVideoFramesRequest(server string, body PostVideoFramesJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -2286,6 +2517,46 @@ func NewPostVideoOverlayRequestWithBody(server string, contentType string, body 
 	}
 
 	operationPath := fmt.Sprintf("/v1/video/overlay")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("POST", queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewPostVideoReframeRequest calls the generic PostVideoReframe builder with application/json body
+func NewPostVideoReframeRequest(server string, body PostVideoReframeJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPostVideoReframeRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewPostVideoReframeRequestWithBody generates requests for PostVideoReframe with any type of body
+func NewPostVideoReframeRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/video/reframe")
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -2677,6 +2948,11 @@ type ClientWithResponsesInterface interface {
 
 	PostVideoExtractAudioWithResponse(ctx context.Context, body PostVideoExtractAudioJSONRequestBody, reqEditors ...RequestEditorFn) (*PostVideoExtractAudioHTTPResponse, error)
 
+	// PostVideoFaceTracksWithBodyWithResponse request with any body
+	PostVideoFaceTracksWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PostVideoFaceTracksHTTPResponse, error)
+
+	PostVideoFaceTracksWithResponse(ctx context.Context, body PostVideoFaceTracksJSONRequestBody, reqEditors ...RequestEditorFn) (*PostVideoFaceTracksHTTPResponse, error)
+
 	// PostVideoFramesWithBodyWithResponse request with any body
 	PostVideoFramesWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PostVideoFramesHTTPResponse, error)
 
@@ -2701,6 +2977,11 @@ type ClientWithResponsesInterface interface {
 	PostVideoOverlayWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PostVideoOverlayHTTPResponse, error)
 
 	PostVideoOverlayWithResponse(ctx context.Context, body PostVideoOverlayJSONRequestBody, reqEditors ...RequestEditorFn) (*PostVideoOverlayHTTPResponse, error)
+
+	// PostVideoReframeWithBodyWithResponse request with any body
+	PostVideoReframeWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PostVideoReframeHTTPResponse, error)
+
+	PostVideoReframeWithResponse(ctx context.Context, body PostVideoReframeJSONRequestBody, reqEditors ...RequestEditorFn) (*PostVideoReframeHTTPResponse, error)
 
 	// PostVideoRestoreWithBodyWithResponse request with any body
 	PostVideoRestoreWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PostVideoRestoreHTTPResponse, error)
@@ -3062,6 +3343,35 @@ func (r PostVideoExtractAudioHTTPResponse) StatusCode() int {
 	return 0
 }
 
+type PostVideoFaceTracksHTTPResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *struct {
+		union json.RawMessage
+	}
+	JSON202 *JobAcceptedResponse
+	JSON400 *N400
+	JSON401 *N401
+	JSON404 *N404
+	JSON422 *N422
+}
+
+// Status returns HTTPResponse.Status
+func (r PostVideoFaceTracksHTTPResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PostVideoFaceTracksHTTPResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
 type PostVideoFramesHTTPResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -3191,6 +3501,35 @@ func (r PostVideoOverlayHTTPResponse) Status() string {
 
 // StatusCode returns HTTPResponse.StatusCode
 func (r PostVideoOverlayHTTPResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+type PostVideoReframeHTTPResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *struct {
+		union json.RawMessage
+	}
+	JSON202 *JobAcceptedResponse
+	JSON400 *N400
+	JSON401 *N401
+	JSON404 *N404
+	JSON422 *N422
+}
+
+// Status returns HTTPResponse.Status
+func (r PostVideoReframeHTTPResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PostVideoReframeHTTPResponse) StatusCode() int {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.StatusCode
 	}
@@ -3542,6 +3881,23 @@ func (c *ClientWithResponses) PostVideoExtractAudioWithResponse(ctx context.Cont
 	return ParsePostVideoExtractAudioHTTPResponse(rsp)
 }
 
+// PostVideoFaceTracksWithBodyWithResponse request with arbitrary body returning *PostVideoFaceTracksHTTPResponse
+func (c *ClientWithResponses) PostVideoFaceTracksWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PostVideoFaceTracksHTTPResponse, error) {
+	rsp, err := c.PostVideoFaceTracksWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePostVideoFaceTracksHTTPResponse(rsp)
+}
+
+func (c *ClientWithResponses) PostVideoFaceTracksWithResponse(ctx context.Context, body PostVideoFaceTracksJSONRequestBody, reqEditors ...RequestEditorFn) (*PostVideoFaceTracksHTTPResponse, error) {
+	rsp, err := c.PostVideoFaceTracks(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePostVideoFaceTracksHTTPResponse(rsp)
+}
+
 // PostVideoFramesWithBodyWithResponse request with arbitrary body returning *PostVideoFramesHTTPResponse
 func (c *ClientWithResponses) PostVideoFramesWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PostVideoFramesHTTPResponse, error) {
 	rsp, err := c.PostVideoFramesWithBody(ctx, contentType, body, reqEditors...)
@@ -3625,6 +3981,23 @@ func (c *ClientWithResponses) PostVideoOverlayWithResponse(ctx context.Context, 
 		return nil, err
 	}
 	return ParsePostVideoOverlayHTTPResponse(rsp)
+}
+
+// PostVideoReframeWithBodyWithResponse request with arbitrary body returning *PostVideoReframeHTTPResponse
+func (c *ClientWithResponses) PostVideoReframeWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PostVideoReframeHTTPResponse, error) {
+	rsp, err := c.PostVideoReframeWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePostVideoReframeHTTPResponse(rsp)
+}
+
+func (c *ClientWithResponses) PostVideoReframeWithResponse(ctx context.Context, body PostVideoReframeJSONRequestBody, reqEditors ...RequestEditorFn) (*PostVideoReframeHTTPResponse, error) {
+	rsp, err := c.PostVideoReframe(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePostVideoReframeHTTPResponse(rsp)
 }
 
 // PostVideoRestoreWithBodyWithResponse request with arbitrary body returning *PostVideoRestoreHTTPResponse
@@ -4290,6 +4663,69 @@ func ParsePostVideoExtractAudioHTTPResponse(rsp *http.Response) (*PostVideoExtra
 	return response, nil
 }
 
+// ParsePostVideoFaceTracksHTTPResponse parses an HTTP response from a PostVideoFaceTracksWithResponse call
+func ParsePostVideoFaceTracksHTTPResponse(rsp *http.Response) (*PostVideoFaceTracksHTTPResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PostVideoFaceTracksHTTPResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest struct {
+			union json.RawMessage
+		}
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 202:
+		var dest JobAcceptedResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON202 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest N400
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest N401
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest N404
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
+		var dest N422
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON422 = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParsePostVideoFramesHTTPResponse parses an HTTP response from a PostVideoFramesWithResponse call
 func ParsePostVideoFramesHTTPResponse(rsp *http.Response) (*PostVideoFramesHTTPResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -4493,6 +4929,69 @@ func ParsePostVideoOverlayHTTPResponse(rsp *http.Response) (*PostVideoOverlayHTT
 	}
 
 	response := &PostVideoOverlayHTTPResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest struct {
+			union json.RawMessage
+		}
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 202:
+		var dest JobAcceptedResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON202 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest N400
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest N401
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest N404
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
+		var dest N422
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON422 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParsePostVideoReframeHTTPResponse parses an HTTP response from a PostVideoReframeWithResponse call
+func ParsePostVideoReframeHTTPResponse(rsp *http.Response) (*PostVideoReframeHTTPResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PostVideoReframeHTTPResponse{
 		Body:         bodyBytes,
 		HTTPResponse: rsp,
 	}

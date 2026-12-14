@@ -7,12 +7,15 @@ from .engine_info import EngineInfo
 from .engine_list import EngineList
 from .error_body import ErrorBody
 from .error_body_details import ErrorBodyDetails
+from .face_tracking_options import FaceTrackingOptions
+from .face_tracking_options_preset import FaceTrackingOptionsPreset
 from .health_response import HealthResponse
 from .job_accepted_response import JobAcceptedResponse
 from .job_status_response import JobStatusResponse
 from .job_status_response_error_type_0 import JobStatusResponseErrorType0
 from .job_status_response_result_type_0 import JobStatusResponseResultType0
 from .job_status_response_status import JobStatusResponseStatus
+from .normalized_video_region import NormalizedVideoRegion
 from .staged_output_response import StagedOutputResponse
 from .timed_word import TimedWord
 from .unload_result import UnloadResult
@@ -24,9 +27,14 @@ from .video_compose_request_layout import VideoComposeRequestLayout
 from .video_concat_request import VideoConcatRequest
 from .video_crop_request import VideoCropRequest
 from .video_crop_request_mode import VideoCropRequestMode
+from .video_face_tracks_request import VideoFaceTracksRequest
+from .video_face_tracks_request_preset import VideoFaceTracksRequestPreset
 from .video_frames_request import VideoFramesRequest
 from .video_info_response import VideoInfoResponse
 from .video_overlay_request import VideoOverlayRequest
+from .video_reframe_request import VideoReframeRequest
+from .video_reframe_request_audio import VideoReframeRequestAudio
+from .video_reframe_request_preset import VideoReframeRequestPreset
 from .video_restore_request import VideoRestoreRequest
 from .video_restore_request_engine import VideoRestoreRequestEngine
 from .video_scale_request import VideoScaleRequest
@@ -52,12 +60,15 @@ __all__ = (
     "EngineList",
     "ErrorBody",
     "ErrorBodyDetails",
+    "FaceTrackingOptions",
+    "FaceTrackingOptionsPreset",
     "HealthResponse",
     "JobAcceptedResponse",
     "JobStatusResponse",
     "JobStatusResponseErrorType0",
     "JobStatusResponseResultType0",
     "JobStatusResponseStatus",
+    "NormalizedVideoRegion",
     "StagedOutputResponse",
     "TimedWord",
     "UnloadResult",
@@ -69,9 +80,14 @@ __all__ = (
     "VideoConcatRequest",
     "VideoCropRequest",
     "VideoCropRequestMode",
+    "VideoFaceTracksRequest",
+    "VideoFaceTracksRequestPreset",
     "VideoFramesRequest",
     "VideoInfoResponse",
     "VideoOverlayRequest",
+    "VideoReframeRequest",
+    "VideoReframeRequestAudio",
+    "VideoReframeRequestPreset",
     "VideoRestoreRequest",
     "VideoRestoreRequestEngine",
     "VideoScaleRequest",

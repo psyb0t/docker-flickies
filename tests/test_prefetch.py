@@ -15,6 +15,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
         ("", "", []),
         ("", "gfpgan", ["gfpgan"]),
         ("startup", "gfpgan", ["gfpgan"]),
+        ("startup", "none", []),
         ("startup", "", ["gfpgan"]),
         ("on-demand", "gfpgan", []),
     ],
